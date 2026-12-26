@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#203b36"><meta name="color-scheme" content="light dark">
+<title>VoiceLink · 语音输入</title>
+<link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon.svg"><link rel="manifest" href="/manifest.webmanifest">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header class="top"><div class="brand"><img src="/icon.svg" alt=""><div><strong>VoiceLink</strong><small>跨设备语音输入</small></div></div><button id="logout" class="quiet" hidden>退出</button></header>
+<main>
+<section id="login" class="panel" hidden>
+<div id="login-fields">
+<h1>登录 VoiceLink</h1>
+<p id="legacy-note" hidden>从 V1.0 升级时，可用用户名 admin 和原访问密码登录。</p>
+<form id="login-form" class="account-form">
+<label for="username">用户名</label><input id="username" name="username" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false">
+<label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+<button class="primary" type="submit">登录</button>
+</form>
+</div>
+<details id="setup-panel" class="account-section" hidden>
+<summary>创建管理员</summary>
+<p>输入部署时设置的初始化码，或在 LXC 终端用 <code>docker exec voicelink cat /data/setup-code</code> 查看。初始化码仅首次创建时有效。</p>
+<form id="setup-form" class="account-form">
+<label for="setup-code">初始化码</label><input id="setup-code" name="code" type="password" autocomplete="off" required maxlength="128">
+<label for="setup-username">用户名</label><input id="setup-username" name="username" autocomplete="username" required minlength="3" maxlength="32" autocapitalize="none" spellcheck="false">
+<label for="setup-password">密码（至少 12 字符）</label><input id="setup-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+<label for="setup-confirm">确认密码</label><input id="setup-confirm" name="confirmation" type="password" autocomplete="new-password" required maxlength="128">
+<button class="primary" type="submit">创建并登录</button>
+</form>
+</details>
+<details id="register-panel" class="account-section" hidden>
+<summary>注册账号</summary>
+<form id="register-form" class="account-form">
+<label for="register-username">用户名</label><input id="register-username" name="username" autocomplete="username" required minlength="3" maxlength="32" autocapitalize="none" spellcheck="false">
+<label for="register-password">密码（至少 12 字符）</label><input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+<label for="register-confirm">确认密码</label><input id="register-confirm" name="confirmation" type="password" autocomplete="new-password" required maxlength="128">
+<button class="primary" type="submit">注册并登录</button>
+</form>
+</details>
+<p class="notice" id="login-error" role="alert"></p>
+</section>
+<section id="workspace" hidden>
+<div class="section-head"><h1>接收设备</h1><button class="quiet" id="pair">＋ 添加设备</button></div>
+<div id="devices" class="devices" aria-live="polite"></div>
+<div id="pair-panel" class="panel compact" hidden><div class="section-head"><h2>一次性配对码</h2><button class="quiet" id="close-pair">关闭</button></div><p>在电脑接收端填写此码，5 分钟内有效，仅一次使用。</p><div class="pair-code" id="pair-code"></div><button id="copy-code" class="secondary">复制配对码</button><p class="notice" id="pair-note" role="status"></p></div>
+<div class="panel composer">
+<div class="section-head"><h2>语音输入</h2><span class="engine">小米输入法</span></div>
+<label for="mode">输入方式</label>
+<select id="mode"><option value="clipboard">剪贴板（保留原始换行）</option><option value="normal">普通窗口自动粘贴</option><option value="terminal">终端自动粘贴</option></select>
+<label class="check-label"><input id="auto-send" type="checkbox" disabled aria-describedby="auto-note">说完自动输入到 Ubuntu</label>
+<p id="auto-note" class="hint" aria-live="polite"></p>
+<label for="message">任务描述</label><textarea id="message" maxlength="20000" placeholder="点击这里，使用小米输入法的麦克风口述…"></textarea>
+<div class="counter-row"><button class="quiet" id="clear">清空</button><span id="counter">0 / 20000</span></div>
+<p class="hint" id="mode-hint"></p>
+<button class="primary send" id="send" disabled>发送到选中设备</button>
+<div id="status" role="status" class="notice"></div>
+</div>
+<details class="panel compact"><summary>设备管理</summary><div id="device-admin"></div></details>
+<details class="panel compact" id="account-panel">
+<summary id="account-summary">账号</summary>
+<form id="password-form" class="account-form">
+<label for="current-password">当前密码</label><input id="current-password" name="current_password" type="password" autocomplete="current-password" required maxlength="128">
+<label for="new-password">新密码（至少 12 字符）</label><input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+<label for="new-confirm">确认新密码</label><input id="new-confirm" name="confirmation" type="password" autocomplete="new-password" required maxlength="128">
+<button class="secondary" type="submit">修改密码</button>
+</form>
+<p class="notice" id="account-notice" role="status"></p>
+</details>
+<details class="panel compact" id="users-panel" hidden>
+<summary>用户管理</summary>
+<label class="check-label"><input id="open-registration" type="checkbox">开放自主注册</label>
+<p>自主注册的用户拥有自己的设备列表。</p>
+<form id="add-user-form" class="account-form account-section">
+<h2>添加用户</h2>
+<label for="add-username">用户名</label><input id="add-username" name="username" required minlength="3" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+<label for="add-password">初始密码（至少 12 字符）</label><input id="add-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+<button class="secondary" type="submit">添加用户</button>
+</form>
+<form id="reset-user-form" class="account-form account-section" hidden>
+<h2>重置用户密码</h2>
+<label for="reset-username">用户</label><select id="reset-username" name="username" required></select>
+<label for="reset-password">新密码（至少 12 字符）</label><input id="reset-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+<button class="secondary" type="submit">重置密码</button>
+</form>
+<p class="notice" id="users-notice" role="status"></p>
+</details>
+<details class="panel compact"><summary>语音识别设置</summary><p>当前使用手机输入法。本地 PVE 识别接口已预留，未启用，不会采集或上传手机音频。</p></details>
+</section>
+</main>
+<footer>VoiceLink 1.2.0 · 私有网络</footer>
+</body></html>

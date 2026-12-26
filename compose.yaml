@@ -1,0 +1,20 @@
+services:
+  voicelink:
+    image: "${VOICELINK_IMAGE:-huahua777/voicelink:1.2.0}"
+    environment:
+      VOICELINK_SETUP_CODE: "${VOICELINK_SETUP_CODE:-}"
+    ports:
+      - "${VOICELINK_BIND:-127.0.0.1}:${VOICELINK_PORT:-8788}:8788"
+    volumes:
+      - voicelink_data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  voicelink_data:

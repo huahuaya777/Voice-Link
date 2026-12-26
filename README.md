@@ -1,0 +1,225 @@
+<p align="center">
+  <img src="docs/images/cover.webp" alt="VoiceLink 封面，手机与电脑之间连接一条绿色语音波形" width="100%">
+</p>
+
+<h1 align="center">Voice Link</h1>
+<p align="center"><strong>用手机口述，把文字输入到选中的 Windows 或 Ubuntu 电脑。</strong></p>
+<p align="center">手机网页 · 局域网自托管 · Docker Compose · Ubuntu 自动输入</p>
+
+<p align="center">
+  <a href="https://github.com/huahuaya777/Voice-Link/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/huahuaya777/Voice-Link?display_name=tag&style=flat-square&color=356857"></a>
+  <a href="https://hub.docker.com/r/huahua777/voicelink/tags"><img alt="Docker Hub 镜像" src="https://img.shields.io/badge/Docker_Hub-linux%2Famd64-2463A0?style=flat-square&logo=docker&logoColor=white"></a>
+  <a href="#平台与输入方式"><img alt="Ubuntu 和 Windows" src="https://img.shields.io/badge/接收端-Ubuntu%20%7C%20Windows-495D55?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#电脑接收端">电脑接收端</a> ·
+  <a href="#ubuntu-自动输入">Ubuntu 自动输入</a> ·
+  <a href="#常见问题">常见问题</a>
+</p>
+
+## VoiceLink 解决什么问题
+
+写长提示词、记会议要点或补一段排障说明时，可以用习惯的手机输入法口述。VoiceLink 把识别后的文字送到选中的电脑。电脑接收端可以把文字放进剪贴板，也可以把它粘贴到当前有光标的输入框。最终提交由你在电脑上按回车或点发送。
+
+- **给 AI 工具输入长提示词**。把光标放在编辑器或终端，手机口述，确认文字后再提交。
+- **将手机上的中文输入送到桌面**。手机负责识别，电脑继续使用原来的应用和窗口。
+- **在多台电脑间选择目标**。设备列表显示在线状态，每次只投递到选中的一台。
+- **给不同用户使用**。管理员可以添加用户、重置用户密码和控制自主注册。每个用户管理自己配对的设备。
+
+<p align="center">
+  <img src="docs/images/mobile-workspace.webp" alt="手机端真实界面，选中 Ubuntu 工作台，并开启说完自动输入到 Ubuntu" width="329">
+  &nbsp;
+  <img src="docs/images/user-management.webp" alt="管理员界面，可控制自主注册以及添加用户和重置密码" width="390">
+</p>
+<p align="center"><sub>VoiceLink 1.2.0 实际页面，账号和设备名称为演示数据。</sub></p>
+
+## 工作流程
+
+```mermaid
+flowchart LR
+    A[手机输入法<br/>语音转文字] --> B[VoiceLink 手机网页<br/>选择接收电脑]
+    B -->|局域网传输文字| C[自托管 VoiceLink 服务]
+    C -->|设备轮询| D[Ubuntu 接收端]
+    C -->|设备轮询| E[Windows 接收端]
+    D --> F[剪贴板或当前输入框]
+    E --> F
+```
+
+手机打开网页后，用小米输入法等支持语音的系统输入法口述。手机输入法管理麦克风权限，VoiceLink 网页接收转写后的文本。电脑接收端主动发起连接，只需能够访问服务端口。
+
+## 平台与输入方式
+
+| 使用端 | 当前能力 | 依赖或条件 |
+| --- | --- | --- |
+| 手机网页 | 语音转写后的文字编辑、设备选择、配对和发送 | 手机浏览器，以及支持语音输入的手机输入法 |
+| Ubuntu Wayland | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`wl-clipboard`。自动粘贴需要 `python3-gi` 和支持键盘授权的桌面门户 |
+| Ubuntu X11 | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`xclip`。自动粘贴需要 `xdotool` |
+| Windows 10/11 | 剪贴板、普通窗口或终端自动粘贴 | Windows PowerShell 5.1。在普通桌面用户会话中启动 |
+| Ubuntu 免点发送 | 手机输入稳定约 2 秒后发送，并请求自动粘贴 | 手机选中在线 Ubuntu，并开启「说完自动输入到 Ubuntu」 |
+| Docker 服务 | 网页、账号管理、设备配对和文本转发 | Docker Compose。Docker Hub 预构建镜像为 `linux/amd64` |
+
+| 网页输入方式 | 电脑端行为 |
+| --- | --- |
+| 剪贴板 | 保留换行。收到后在需要的窗口手动粘贴。 |
+| 普通窗口自动粘贴 | 将换行和制表符转为空格，触发 `Ctrl+V`。 |
+| 终端自动粘贴 | 将换行和制表符转为空格，触发 `Ctrl+Shift+V`。 |
+
+## 快速开始
+
+### 1. 部署服务
+
+在要运行 Docker 的电脑、NAS 或虚拟机中执行。支持 Docker 的 Proxmox LXC 也可以作为部署位置。
+
+```bash
+git clone https://github.com/huahuaya777/Voice-Link.git
+cd Voice-Link
+cp .env.example .env
+```
+
+把 `.env` 的 `VOICELINK_BIND` 改为**服务器的实际局域网 IP 地址**。`127.0.0.1` 只用于本机测试。默认端口是 `8788`，可用 `VOICELINK_PORT` 调整。
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose ps
+```
+
+用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `{"ok": true, "version": "1.2.0"}`。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
+
+### 2. 创建管理员
+
+在部署目录用下面的命令查看一次性初始化码。
+
+```bash
+docker compose exec voicelink cat /data/setup-code
+```
+
+手机访问 `http://<服务器局域网IP>:8788/`，选择「创建管理员」，填写初始化码、用户名和自选密码。用户名支持 3–32 位英文字母、数字、点、下划线或连字符，需要以英文字母或数字开头。新密码长度为 12–128 字符。
+
+初始化码只用于创建首个管理员。也可以在首次部署前，用 `.env` 的 `VOICELINK_SETUP_CODE` 设置 16–128 字符的初始化码。请在本机保管初始化码和密码。
+
+### 3. 配对电脑
+
+1. 手机上登录 VoiceLink，点「添加设备」拿到一次性配对码。配对码仅能使用一次，5 分钟有效。
+2. 在电脑启动接收端，输入服务器地址、配对码和设备名称。
+3. 等手机网页显示设备在线，先选择「剪贴板」，发送一条短句测试，再开启自动粘贴。
+
+配对信息由接收端保存在本机。再次启动可沿用配对。如果设备被移除或配对凭据失效，用接收端的重置功能重新配对。
+
+## 电脑接收端
+
+可以在 [GitHub Releases](https://github.com/huahuaya777/Voice-Link/releases/latest) 下载对应系统的接收端 ZIP，也可直接使用仓库 [client](client/) 目录。
+
+### Ubuntu
+
+在 Ubuntu 图形桌面的终端用以下命令查看会话类型。
+
+```bash
+echo "$XDG_SESSION_TYPE"
+```
+
+按会话类型选择对应的安装命令。
+
+```bash
+# Wayland
+sudo apt install python3 python3-gi wl-clipboard
+
+# X11
+sudo apt install python3 xclip xdotool
+```
+
+在解压后的目录运行接收端。使用仓库源码时，先进入 `client` 目录。
+
+```bash
+bash start-ubuntu.sh --direct-input
+```
+
+Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页才会提供自动粘贴选项。只需要手动粘贴时，可直接运行 `bash start-ubuntu.sh`；接收端应以当前登录桌面的普通用户运行。
+
+重新配对请先退出旧进程，然后运行 `bash start-ubuntu.sh --reset`。旧设备记录可在手机网页的「设备管理」移除。
+
+### Windows
+
+1. 解压 Windows 接收端 ZIP，保持三个文件在同一个目录。
+2. 双击 `Start-Windows.cmd`，按提示输入服务地址、一次性配对码和设备名称。
+3. 要使用普通窗口或终端自动粘贴，在初始化时允许自动粘贴。
+4. 接收端可以最小化。关闭窗口后，该设备会在手机端变为离线。
+
+重新配对时，先关闭运行中的接收端，再用 `Reset-Windows.cmd`。建议先在普通记事本里验收。
+
+## Ubuntu 自动输入
+
+1. 在 Ubuntu 用 `--direct-input` 启动接收端。Wayland 弹出系统授权时，允许使用键盘。
+2. 在 Ubuntu 把光标放进目标应用的输入框。
+3. 在手机网页选中显示在线的 Ubuntu。普通输入框选「普通窗口自动粘贴」，终端选「终端自动粘贴」。
+4. 开启「说完自动输入到 Ubuntu」，点手机文本框并用手机输入法口述。
+5. 文字稳定约 2 秒后，网页会发送并请求粘贴。看到文字出现在电脑后，再按回车提交。
+
+该模式根据文本是否继续变化判断发送时机。连续口述中较长的停顿可能提前发送一段文字。切换目标设备会停止等待中的自动发送，投递失败时会保留草稿并暂停自动发送。
+
+### Ubuntu 登录自启
+
+先完成首次配对，然后将以下配置保存为 `~/.config/autostart/voicelink-receiver.desktop`，并把 `Exec` 里的路径换成实际安装位置。
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=VoiceLink 接收端
+Exec=/usr/bin/bash "/绝对路径/start-ubuntu.sh" --direct-input
+Terminal=false
+```
+
+在 GNOME Wayland 下，后台启动仍可能弹出系统键盘授权。接收端使用系统门户的键盘权限，权限可在桌面会话中撤销。
+
+## 账号、设备和数据
+
+- **自主注册**。初始关闭。管理员可在「用户管理」开启、关闭，或直接添加用户。
+- **密码管理**。用户在「账号」修改自己的密码，管理员可重置普通用户密码。修改或重置密码会撤销相关旧会话和未使用的配对码。
+- **设备管理**。可查看在线状态、重命名或移除自己的设备，移除会撤销该设备的连接凭据。
+- **本地数据卷**。账号、密码哈希与设备记录保存在 `voicelink_data` 卷。待发送文字在内存中短暂排队，投递或到期后清除。
+- **访问范围**。HTTP 适用于可信局域网环境，传输未加密。需要跨网络访问时，使用受控 VPN 或配置 HTTPS，避免直接把控制端口开放到公网。
+
+## 升级与常见问题
+
+在原部署目录修改镜像标签或 `.env` 中的 `VOICELINK_IMAGE`，然后在同一个目录升级，以沿用现有数据卷。
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+`1.2.0` 固定到该版本，`latest` 会随发布更新。升级到 1.2.0 使用 Ubuntu 自动输入时，也需要更新 Ubuntu 接收端。原设备配对可以继续使用。
+
+| 遇到的情况 | 检查方式 |
+| --- | --- |
+| 手机打不开页面 | 先检查服务 `/health`。确认监听地址写的是服务器 LAN IP，且手机能访问该 IP 的映射端口。 |
+| 网页显示电脑离线 | 检查电脑接收端是否在图形会话中运行，以及是否填了正确的服务地址。 |
+| 配对码提示无效 | 确认配对码仍在有效期内且未使用。必要时重新生成。 |
+| Ubuntu 的免点发送开关不可用 | 用 `--direct-input` 启动新版接收端，允许 Wayland 键盘权限，再确认所选 Ubuntu 在线。 |
+| 手机显示发送了粘贴按键，电脑未显示文字 | 确认目标窗口焦点、粘贴快捷键与输入方式。必要时使用剪贴板手动粘贴。 |
+| 初始化码文件找不到 | 已创建管理员时，初始化码可失效并清除。使用现有账号登录。 |
+
+## 源码与验证
+
+```text
+server/   Python HTTP 服务、账号管理、手机网页
+client/   Windows PowerShell 与 Ubuntu Python 接收端
+tests/    服务端集成测试、Ubuntu 适配测试、浏览器冒烟测试
+```
+
+需要在其他架构上部署时，可以用源码构建服务端镜像。
+
+```bash
+docker build -t voicelink:local ./server
+VOICELINK_IMAGE=voicelink:local docker compose up -d
+```
+
+用以下命令运行 Python 3.12 集成测试与前端语法检查。
+
+```bash
+python3 -m unittest discover -s tests -v
+node --check server/web/app.js
+```
+
+`tests/smoke_web.py` 使用 Playwright 和 Chromium 验证手机网页的账号、配对、发送及自动输入流程。真实桌面的粘贴行为取决于桌面权限、目标窗口和应用的快捷键设置。服务端预留了本地语音识别接口，当前版本使用手机输入法提供的文字。
