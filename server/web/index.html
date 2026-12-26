@@ -2,13 +2,22 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#203b36"><meta name="color-scheme" content="light dark">
+<meta id="theme-color" name="theme-color" content="#f7f7f9"><meta name="color-scheme" content="light dark">
 <title>VoiceLink · 语音输入</title>
 <link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon.svg"><link rel="manifest" href="/manifest.webmanifest">
 <script defer src="/app.js"></script>
 </head>
 <body>
-<header class="top"><div class="brand"><img src="/icon.svg" alt=""><div><strong>VoiceLink</strong><small>跨设备语音输入</small></div></div><button id="logout" class="quiet" hidden>退出</button></header>
+<header class="top">
+<div class="brand"><img src="/icon.svg" alt=""><div><strong>VoiceLink</strong><small>跨设备语音输入</small></div></div>
+<div class="header-actions">
+<button id="logout" class="quiet" hidden>退出</button>
+<label class="theme-control" for="theme-switch">
+<span id="theme-name" aria-hidden="true">亮色</span>
+<input id="theme-switch" class="glass-switch" type="checkbox" role="switch" aria-label="暗色模式">
+</label>
+</div>
+</header>
 <main>
 <section id="login" class="panel" hidden>
 <div id="login-fields">
@@ -43,18 +52,30 @@
 <p class="notice" id="login-error" role="alert"></p>
 </section>
 <section id="workspace" hidden>
-<div class="section-head"><h1>接收设备</h1><button class="quiet" id="pair">＋ 添加设备</button></div>
+<div class="section-head device-heading"><h1>接收设备</h1><button class="quiet" id="pair">添加设备</button></div>
 <div id="devices" class="devices" aria-live="polite"></div>
 <div id="pair-panel" class="panel compact" hidden><div class="section-head"><h2>一次性配对码</h2><button class="quiet" id="close-pair">关闭</button></div><p>在电脑接收端填写此码，5 分钟内有效，仅一次使用。</p><div class="pair-code" id="pair-code"></div><button id="copy-code" class="secondary">复制配对码</button><p class="notice" id="pair-note" role="status"></p></div>
 <div class="panel composer">
-<div class="section-head"><h2>语音输入</h2><span class="engine">小米输入法</span></div>
-<label for="mode">输入方式</label>
-<select id="mode"><option value="clipboard">剪贴板（保留原始换行）</option><option value="normal">普通窗口自动粘贴</option><option value="terminal">终端自动粘贴</option></select>
-<label class="check-label"><input id="auto-send" type="checkbox" disabled aria-describedby="auto-note">说完自动输入到 Ubuntu</label>
-<p id="auto-note" class="hint" aria-live="polite"></p>
-<label for="message">任务描述</label><textarea id="message" maxlength="20000" placeholder="点击这里，使用小米输入法的麦克风口述…"></textarea>
-<div class="counter-row"><button class="quiet" id="clear">清空</button><span id="counter">0 / 20000</span></div>
+<div class="section-head composer-heading"><h2>语音输入</h2><span class="engine">小米输入法</span></div>
+<fieldset id="mode" class="mode-group" aria-describedby="mode-hint">
+<legend>输入方式</legend>
+<div id="mode-track" class="mode-track" data-mode="clipboard">
+<label class="mode-choice"><input type="radio" name="input-mode" value="clipboard" checked><span>剪贴板</span></label>
+<label class="mode-choice"><input type="radio" name="input-mode" value="normal"><span>普通窗口</span></label>
+<label class="mode-choice"><input type="radio" name="input-mode" value="terminal"><span>终端</span></label>
+</div>
 <p class="hint" id="mode-hint"></p>
+</fieldset>
+<div class="auto-control">
+<label class="auto-label" for="auto-send">说完自动输入到 Ubuntu</label>
+<input id="auto-send" class="glass-switch" type="checkbox" role="switch" disabled aria-describedby="auto-note">
+<p id="auto-note" class="hint" aria-live="polite"></p>
+</div>
+<div class="message-head"><label for="message">任务描述</label><span id="counter">0 / 20000</span></div>
+<div class="message-well">
+<textarea id="message" maxlength="20000" placeholder="点击输入框，用手机输入法口述…"></textarea>
+<div class="message-actions"><button class="quiet" id="clear">清空</button></div>
+</div>
 <button class="primary send" id="send" disabled>发送到选中设备</button>
 <div id="status" role="status" class="notice"></div>
 </div>
@@ -90,5 +111,5 @@
 <details class="panel compact"><summary>语音识别设置</summary><p>当前使用手机输入法。本地 PVE 识别接口已预留，未启用，不会采集或上传手机音频。</p></details>
 </section>
 </main>
-<footer>VoiceLink 1.2.0 · 私有网络</footer>
+<footer>VoiceLink 1.3.0 · 私有网络</footer>
 </body></html>

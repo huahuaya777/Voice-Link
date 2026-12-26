@@ -4,7 +4,7 @@
 
 <h1 align="center">Voice Link</h1>
 <p align="center"><strong>用手机口述，把文字输入到选中的 Windows 或 Ubuntu 电脑。</strong></p>
-<p align="center">手机网页 · 局域网自托管 · Docker Compose · Ubuntu 自动输入</p>
+<p align="center">局域网自托管 · Ubuntu 自动输入 · 白色与黑色主题 · Docker Compose</p>
 
 <p align="center">
   <a href="https://github.com/huahuaya777/Voice-Link/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/huahuaya777/Voice-Link?display_name=tag&style=flat-square&color=356857"></a>
@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="#130-新版输入界面">新版界面</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#电脑接收端">电脑接收端</a> ·
   <a href="#ubuntu-自动输入">Ubuntu 自动输入</a> ·
@@ -21,19 +22,25 @@
 
 ## VoiceLink 解决什么问题
 
-写长提示词、记会议要点或补一段排障说明时，可以用习惯的手机输入法口述。VoiceLink 把识别后的文字送到选中的电脑。电脑接收端可以把文字放进剪贴板，也可以把它粘贴到当前有光标的输入框。最终提交由你在电脑上按回车或点发送。
+Voice Link 是一个自托管的跨设备语音输入工具。用手机浏览器打开网页，通过习惯的手机输入法口述，就能把文字送到选中的 Ubuntu 或 Windows。电脑可以收到剪贴板内容，也可以将文字粘贴到当前输入框。确认文字后，由你在电脑上按回车或点发送。
 
 - **给 AI 工具输入长提示词**。把光标放在编辑器或终端，手机口述，确认文字后再提交。
 - **将手机上的中文输入送到桌面**。手机负责识别，电脑继续使用原来的应用和窗口。
 - **在多台电脑间选择目标**。设备列表显示在线状态，每次只投递到选中的一台。
 - **给不同用户使用**。管理员可以添加用户、重置用户密码和控制自主注册。每个用户管理自己配对的设备。
 
+## 1.3.0 新版输入界面
+
+- **白色亮色与黑色暗色**。用右上角的开关切换，浏览器会记住选择。首次打开跟随系统的外观设置。
+- **三种输入方式直接点选**。剪贴板、普通窗口、终端并排显示，网页会按设备记住所选方式。
+- **Ubuntu 自动输入默认开启**。选中在线且支持自动粘贴的 Ubuntu 后，文字稳定约 2 秒会自动发送。手动关闭的设置也会保留，重新打开同一浏览器和账号时可恢复。
+
 <p align="center">
-  <img src="docs/images/mobile-workspace.webp" alt="手机端真实界面，选中 Ubuntu 工作台，并开启说完自动输入到 Ubuntu" width="329">
+  <img src="docs/images/mobile-workspace.webp" alt="Voice Link 白色手机页面，剪贴板、普通窗口、终端并排显示" width="315">
   &nbsp;
-  <img src="docs/images/user-management.webp" alt="管理员界面，可控制自主注册以及添加用户和重置密码" width="390">
+  <img src="docs/images/mobile-dark.webp" alt="Voice Link 黑色手机页面，右上角主题开关已打开" width="315">
 </p>
-<p align="center"><sub>VoiceLink 1.2.0 实际页面，账号和设备名称为演示数据。</sub></p>
+<p align="center"><sub>Voice Link 1.3.0 手机页面，左侧亮色，右侧暗色。设备名称为演示数据。</sub></p>
 
 ## 工作流程
 
@@ -53,7 +60,7 @@ flowchart LR
 
 | 使用端 | 当前能力 | 依赖或条件 |
 | --- | --- | --- |
-| 手机网页 | 语音转写后的文字编辑、设备选择、配对和发送 | 手机浏览器，以及支持语音输入的手机输入法 |
+| 手机网页 | 文字编辑、设备选择、三档输入方式、主题切换和配对 | 手机浏览器，以及支持语音输入的手机输入法 |
 | Ubuntu Wayland | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`wl-clipboard`。自动粘贴需要 `python3-gi` 和支持键盘授权的桌面门户 |
 | Ubuntu X11 | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`xclip`。自动粘贴需要 `xdotool` |
 | Windows 10/11 | 剪贴板、普通窗口或终端自动粘贴 | Windows PowerShell 5.1。在普通桌面用户会话中启动 |
@@ -86,7 +93,7 @@ docker compose up -d
 docker compose ps
 ```
 
-用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `{"ok": true, "version": "1.2.0"}`。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
+用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `{"ok": true, "version": "1.3.0"}`。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
 
 ### 2. 创建管理员
 
@@ -153,11 +160,11 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 
 1. 在 Ubuntu 用 `--direct-input` 启动接收端。Wayland 弹出系统授权时，允许使用键盘。
 2. 在 Ubuntu 把光标放进目标应用的输入框。
-3. 在手机网页选中显示在线的 Ubuntu。普通输入框选「普通窗口自动粘贴」，终端选「终端自动粘贴」。
-4. 开启「说完自动输入到 Ubuntu」，点手机文本框并用手机输入法口述。
+3. 在手机网页选中显示在线的 Ubuntu。普通输入框直接点「普通窗口」，终端点「终端」。
+4. 确认「说完自动输入到 Ubuntu」开关已打开，然后点手机文本框并用手机输入法口述。
 5. 文字稳定约 2 秒后，网页会发送并请求粘贴。看到文字出现在电脑后，再按回车提交。
 
-该模式根据文本是否继续变化判断发送时机。连续口述中较长的停顿可能提前发送一段文字。切换目标设备会停止等待中的自动发送，投递失败时会保留草稿并暂停自动发送。
+该模式根据文本是否继续变化判断发送时机。连续口述中较长的停顿可能提前发送一段文字。切换目标、切换输入方式或将网页切到后台都会取消等待中的自动发送。切换到剪贴板时会暂停自动输入，返回自动粘贴模式时会按已保存的开关设置恢复。
 
 ### Ubuntu 登录自启
 
@@ -181,7 +188,12 @@ Terminal=false
 - **本地数据卷**。账号、密码哈希与设备记录保存在 `voicelink_data` 卷。待发送文字在内存中短暂排队，投递或到期后清除。
 - **访问范围**。HTTP 适用于可信局域网环境，传输未加密。需要跨网络访问时，使用受控 VPN 或配置 HTTPS，避免直接把控制端口开放到公网。
 
-## 升级与常见问题
+<details>
+<summary>查看用户管理界面</summary>
+<img src="docs/images/user-management.webp" alt="Voice Link 1.3.0 用户管理，开放自主注册、添加用户和重置密码" width="570">
+</details>
+
+## 升级
 
 在原部署目录修改镜像标签或 `.env` 中的 `VOICELINK_IMAGE`，然后在同一个目录升级，以沿用现有数据卷。
 
@@ -189,7 +201,9 @@ Terminal=false
 docker compose pull && docker compose up -d
 ```
 
-`1.2.0` 固定到该版本，`latest` 会随发布更新。升级到 1.2.0 使用 Ubuntu 自动输入时，也需要更新 Ubuntu 接收端。原设备配对可以继续使用。
+`1.3.0` 固定到该版本，`latest` 会随发布更新。Ubuntu 接收端已支持 1.2.0 的自动粘贴时，可以继续使用。原账号和设备配对会保留在原数据卷。
+
+## 常见问题
 
 | 遇到的情况 | 检查方式 |
 | --- | --- |

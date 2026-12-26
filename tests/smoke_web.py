@@ -1,6 +1,6 @@
 """Optional mobile browser smoke test (requires Playwright + Chromium)."""
 import json, os, pathlib, re, sys, tempfile, threading, urllib.request
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"server"))
 import server
 with tempfile.TemporaryDirectory() as tmp:
@@ -14,10 +14,22 @@ with tempfile.TemporaryDirectory() as tmp:
         with urllib.request.urlopen(urllib.request.Request(base+path,data=json.dumps(body).encode(),headers=h),timeout=4) as r:return json.load(r)
     with sync_playwright() as p:
         browser=p.chromium.launch(**({"executable_path":os.environ["CHROMIUM_PATH"]} if os.environ.get("CHROMIUM_PATH") else {}),args=["--no-sandbox"])
-        page=browser.new_page(viewport={"width":390,"height":844},device_scale_factor=1,is_mobile=True,has_touch=True)
+        phone_context=browser.new_context(viewport={"width":390,"height":844},device_scale_factor=1,is_mobile=True,has_touch=True,color_scheme="light")
+        page=phone_context.new_page()
         errors=[]; page.on("pageerror",lambda err:errors.append(str(err)))
         admin_password = "first-admin-password"
         page.goto(base)
+        theme=page.get_by_role("switch",name="暗色模式")
+        expect(theme).not_to_be_checked()
+        expect(page.locator("html")).to_have_attribute("data-theme","light")
+        theme.check()
+        expect(page.locator("html")).to_have_attribute("data-theme","dark")
+        assert page.locator("html").evaluate("root => getComputedStyle(root).backgroundColor")=="rgb(14, 14, 16)"
+        page.reload()
+        expect(theme).to_be_checked()
+        theme.uncheck()
+        expect(page.locator("html")).to_have_attribute("data-theme","light")
+        assert page.locator("html").evaluate("root => getComputedStyle(root).backgroundColor")=="rgb(247, 247, 249)"
         page.locator("#setup-code").fill(relay.accounts.setup_path.read_text().strip())
         page.locator("#setup-username").fill("admin")
         page.locator("#setup-password").fill(admin_password)
@@ -69,7 +81,9 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator("#close-pair").click()
         page.get_by_role("button",name=re.compile("Windows 电脑 2.*Windows.*在线")).wait_for()
         page.get_by_role("button",name=re.compile("Windows 电脑 2.*Windows.*在线")).click()
-        page.locator("#mode").select_option("terminal");page.locator("#message").fill("帮我检查 Docker Compose 配置\n不要直接修改")
+        def mode(name):
+            return page.locator(f'#mode input[value="{name}"]')
+        mode("terminal").check();page.locator("#message").fill("帮我检查 Docker Compose 配置\n不要直接修改")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.screenshot(path="/tmp/voicelink-mobile.png",full_page=True)
         page.locator("#send").click();page.wait_for_timeout(350)
@@ -88,8 +102,41 @@ with tempfile.TemporaryDirectory() as tmp:
         page.get_by_role("button",name=re.compile("Ubuntu Desktop.*Ubuntu.*在线")).click()
         textarea=page.locator("#message")
         page.locator("#clear").click()
+        assert auto.is_checked() and mode("normal").is_checked()
+        assert page.get_by_role("group",name="输入方式").get_by_role("radio").count()==3
+        mode("normal").press("ArrowRight")
+        assert mode("terminal").is_checked()
+        page.reload()
+        auto.wait_for(state="visible")
+        assert auto.is_checked() and mode("terminal").is_checked()
+        auto.uncheck()
+        page.reload()
+        auto.wait_for(state="visible")
+        assert not auto.is_checked() and mode("terminal").is_checked()
         auto.check()
-        page.locator("#mode").select_option("terminal")
+        mode("clipboard").check()
+        assert not auto.is_checked()
+        mode("terminal").check()
+        assert auto.is_checked()
+
+        poll(d)
+        with relay.lock:
+            relay.seen[ubuntu["device_id"]]=0
+        page.reload()
+        page.get_by_role("button",name=re.compile("Ubuntu Desktop.*Ubuntu.*离线")).wait_for()
+        assert page.locator("#devices").get_by_role("button",name=re.compile("Ubuntu Desktop")).get_attribute("aria-pressed")=="true"
+        assert auto.is_disabled() and not auto.is_checked()
+        textarea.fill("原来的草稿")
+        poll(ubuntu)
+        expect(auto).to_be_checked()
+        page.wait_for_timeout(2200)
+        assert poll(ubuntu) is None and poll(d) is None
+        textarea.fill("切到后台时保留草稿")
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(2200)
+        assert poll(ubuntu) is None and auto.is_checked()
+        assert textarea.input_value()=="切到后台时保留草稿"
+        page.locator("#clear").click()
         textarea.dispatch_event("compositionstart")
         textarea.fill("这句话还在识别")
         page.wait_for_timeout(2200)
@@ -105,12 +152,23 @@ with tempfile.TemporaryDirectory() as tmp:
         page.get_by_text("已请求自动粘贴，请在 Ubuntu 输入框确认文字后按回车。").wait_for()
         assert textarea.input_value()==""
         assert auto.is_checked()
+        poll(d)
         textarea.fill("切换设备时保留草稿")
         page.get_by_role("button",name=re.compile("Windows 电脑 2.*Windows.*在线")).click()
         page.wait_for_timeout(2200)
         assert poll(ubuntu) is None and poll(d) is None
         assert not auto.is_checked() and textarea.input_value()=="切换设备时保留草稿"
+        page.get_by_role("button",name=re.compile("Ubuntu Desktop.*Ubuntu.*在线")).click()
+        theme.check()
+        page.close()
+        page=phone_context.new_page()
+        page.on("pageerror",lambda err:errors.append(str(err)))
+        page.goto(base)
+        expect(page.locator("#auto-send")).to_be_checked()
+        expect(page.locator('#mode input[value="terminal"]')).to_be_checked()
+        expect(page.get_by_role("switch",name="暗色模式")).to_be_checked()
+        expect(page.locator("html")).to_have_attribute("data-theme","dark")
         assert not errors,errors
-        print("PASS: mobile account setup, Chinese relay, automatic dictation and cancellation on device switch")
+        print("PASS: light/dark themes, saved settings, three input choices, offline recovery, background and device-switch cancellation")
         browser.close()
     http.shutdown();http.server_close()

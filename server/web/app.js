@@ -2,23 +2,70 @@
 const $=id=>document.getElementById(id);
 let devices=[], selected="", sending=false, loggedIn=false, generation=0;
 const DICTATION_IDLE_MS=2000;
-let autoTarget="", autoTimer=null, composing=false;
+const modeChoices=[...$("mode").querySelectorAll("input")];
+const modeHints={clipboard:"保留换行，发送后在电脑手动粘贴。",normal:"用 Ctrl+V 粘贴到当前输入框，提交由你确认。",terminal:"用 Ctrl+Shift+V 粘贴到终端，回车由你确认。"};
+let autoTarget="", autoTimer=null, composing=false, autoPaused=false;
+let preferenceKey="", preferences={device:"",auto:true,modes:{}}, lastDeviceRender="";
 const stateLabels={queued:"正在等待接收端…",claimed:"接收端已取走文字…",clipboard_ready:"已写入电脑剪贴板，请在目标窗口粘贴。",paste_requested:"已发送粘贴按键，请检查电脑当前窗口。",failed:"接收失败",expired:"发送已过期；请检查电脑，不会自动重发。"};
 function notice(id,msg,error=false){const e=$(id);e.textContent=msg;e.classList.toggle("error",error)}
 async function api(path,data={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),credentials:"same-origin",cache:"no-store"});const b=await r.json();if(!r.ok){const err=new Error(b.error||"请求失败");err.code=r.status;throw err}return b}
+
+function readStorage(key){
+    try{return localStorage.getItem(key)}catch{return null}
+}
+
+const systemTheme=matchMedia("(prefers-color-scheme: dark)");
+let themeChoice=readStorage("vl:theme");
+
+function applyTheme(){
+    const dark=themeChoice==="dark"||(themeChoice!=="light"&&systemTheme.matches);
+    const root=document.documentElement;
+    root.dataset.theme=dark?"dark":"light";
+    $("theme-switch").checked=dark;
+    $("theme-name").textContent=dark?"暗色":"亮色";
+    $("theme-color").content=getComputedStyle(root).getPropertyValue("--bg").trim();
+}
+
+$("theme-switch").onchange=()=>{
+    themeChoice=$("theme-switch").checked?"dark":"light";
+    try{localStorage.setItem("vl:theme",themeChoice)}catch{}
+    applyTheme();
+};
+systemTheme.addEventListener?.("change",applyTheme);
+applyTheme();
+
+function loadPreferences(user){
+    preferenceKey=user?`vl:input:${user.username}`:"";
+    let saved;
+    try{saved=preferenceKey?JSON.parse(readStorage(preferenceKey)):null}catch{}
+    const modes=saved?.modes;
+    preferences={
+        device:typeof saved?.device==="string"?saved.device:"",
+        auto:saved?.auto!==false,
+        modes:modes&&typeof modes==="object"?modes:{},
+    };
+    selected=preferences.device;
+}
+
+function savePreferences(){
+    try{if(preferenceKey)localStorage.setItem(preferenceKey,JSON.stringify(preferences))}catch{}
+}
+
 function setLogged(user){
     loggedIn=Boolean(user);
     generation++;
+    loadPreferences(user);
+    cancelAutoTimer();
+    autoTarget="";
+    autoPaused=false;
     $("login").hidden=loggedIn;
     $("workspace").hidden=!loggedIn;
     $("logout").hidden=!loggedIn;
     $("account-summary").textContent=user?`账号 · ${user.username}`:"账号";
     $("users-panel").hidden=!user?.admin;
     if(!user){
-        stopAuto();
         composing=false;
         devices=[];
-        selected="";
         sending=false;
         $("message").value="";
         $("pair-code").textContent="";
@@ -33,23 +80,116 @@ function setLogged(user){
     }
 }
 function el(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
-function render(){const area=$("devices");area.replaceChildren();if(!devices.length){area.append(el("div","empty","还没有配对电脑。点击「添加设备」开始。"))}
-if(!devices.some(d=>d.id===selected)){const remembered=localStorage.getItem("vl:lastDevice");selected=devices.find(d=>d.id===remembered&&d.online)?.id||devices.find(d=>d.online)?.id||""}
-for(const d of devices){let b=el("button","device"+(selected===d.id?" selected":""));b.type="button";b.setAttribute("aria-pressed",String(selected===d.id));b.disabled=!d.online||sending;let block=el("div","device-copy");block.append(el("span","device-name",d.name),el("span","device-platform",d.platform));let st=el("span","device-state"+(d.online?" online":""));st.append(el("i","dot"),document.createTextNode(d.online?"在线":"离线"));b.append(el("span","device-icon"),block,st);b.onclick=()=>{selected=d.id;localStorage.setItem("vl:lastDevice",selected);render()};area.append(b)}
-const admin=$("device-admin");admin.replaceChildren();for(const d of devices){let row=el("div","admin-row");let rename=el("button","quiet","重命名");rename.onclick=async()=>{let n=prompt("新的设备名称",d.name);if(n?.trim())try{await api("/api/rename",{device_id:d.id,name:n});await refresh()}catch(e){alert(e.message)}};let remove=el("button","quiet remove","移除");remove.onclick=async()=>{if(confirm("移除此设备并撤销它的连接凭证？"))try{await api("/api/remove",{device_id:d.id});await refresh()}catch(e){alert(e.message)}};row.append(el("span","",d.name),rename,remove);admin.append(row)}
-const d=devices.find(x=>x.id===selected);for(const option of $("mode").options){option.disabled=!d?.modes.includes(option.value)}
-if(!d?.modes.includes($("mode").value))$("mode").value="clipboard";update()}
-function update(){const d=devices.find(x=>x.id===selected), mode=$("mode").value;
-$("mode-hint").textContent=mode==="clipboard"?"发送后保留原始文字，由你在电脑上手动粘贴。":mode==="terminal"?"将换行与制表符转为空格，发送 Ctrl+Shift+V（不按回车）。":"将换行与制表符转为空格，发送 Ctrl+V（不按回车）。";
-$("send").disabled=sending||!d?.online||!$("message").value.trim();$("send").textContent=sending?"正在发送…":d?"发送到 "+d.name:"发送到选中设备";$("mode").disabled=sending;$("message").readOnly=sending;$("clear").disabled=sending;
-    const available=d?.platform==="Ubuntu"&&d.online&&d.modes.some(value=>value==="normal"||value==="terminal");
-    if(autoTarget&&(!available||autoTarget!==selected||mode==="clipboard"))stopAuto();
-    $("auto-send").disabled=sending||!available;
-    if(autoTarget){
-        $("auto-note").textContent=`文字停更约 2 秒后，粘贴到 ${d.name} 当前输入框。请在 Ubuntu 按回车提交。`;
-    }else{
-        $("auto-note").textContent=available?"先在 Ubuntu 把光标放到目标输入框，再开启。":"请选择在线、已启用自动输入的 Ubuntu。";
+function currentDevice(){return devices.find(device=>device.id===selected)}
+function pasteMode(device){return device?.modes.find(mode=>mode==="normal"||mode==="terminal")}
+
+function currentMode(device){
+    const saved=preferences.modes[device?.id];
+    if(device?.modes.includes(saved))return saved;
+    return (device?.platform==="Ubuntu"?pasteMode(device):null)||"clipboard";
+}
+
+function selectDevice(id){
+    if(id===selected)return;
+    cancelAutoTimer();
+    autoPaused=false;
+    selected=id;
+    preferences.device=id;
+    savePreferences();
+    render();
+}
+
+function renderDevices(){
+    const area=$("devices");
+    const focusedDevice=area.contains(document.activeElement)?document.activeElement.dataset.device:null;
+    const admin=$("device-admin");
+    area.replaceChildren();
+    admin.replaceChildren();
+    if(!devices.length)area.append(el("div","empty","还没有配对电脑。点击「添加设备」开始。"));
+    for(const device of devices){
+        const button=el("button","device"+(selected===device.id?" selected":""));
+        button.type="button";
+        button.dataset.device=device.id;
+        button.setAttribute("aria-pressed",String(selected===device.id));
+        button.disabled=!device.online||sending;
+        const text=el("span","device-copy");
+        text.append(el("span","device-name",device.name),el("span","device-platform",device.platform));
+        const state=el("span","device-state"+(device.online?" online":""));
+        state.append(el("i","dot"),document.createTextNode(device.online?"在线":"离线"));
+        button.append(el("span","device-icon"),text,state);
+        button.onclick=()=>selectDevice(device.id);
+        area.append(button);
+        if(device.id===focusedDevice&&!button.disabled)button.focus({preventScroll:true});
+
+        const row=el("div","admin-row");
+        const rename=el("button","quiet","重命名");
+        rename.onclick=async()=>{
+            const name=prompt("新的设备名称",device.name);
+            if(!name?.trim())return;
+            try{await api("/api/rename",{device_id:device.id,name});await refresh()}catch(error){alert(error.message)}
+        };
+        const remove=el("button","quiet remove","移除");
+        remove.onclick=async()=>{
+            if(!confirm("移除此设备并撤销它的连接凭据？"))return;
+            try{await api("/api/remove",{device_id:device.id});await refresh()}catch(error){alert(error.message)}
+        };
+        row.append(el("span","",device.name),rename,remove);
+        admin.append(row);
     }
+}
+
+function render(){
+    if(!selected&&!preferences.device){
+        const legacy=readStorage("vl:lastDevice");
+        const first=devices.find(device=>device.id===legacy)||devices.find(device=>device.online);
+        if(first){
+            selected=first.id;
+            preferences.device=selected;
+            savePreferences();
+        }
+    }
+    const signature=JSON.stringify([devices,selected,sending]);
+    if(signature!==lastDeviceRender){
+        lastDeviceRender=signature;
+        renderDevices();
+    }
+    update();
+}
+
+function update(){
+    const device=currentDevice(), mode=currentMode(device);
+    for(const choice of modeChoices){
+        choice.disabled=sending||!device?.modes.includes(choice.value);
+        choice.checked=mode===choice.value;
+    }
+    $("mode-track").dataset.mode=mode;
+    $("mode-hint").textContent=device?modeHints[mode]:"选择接收设备后，查看可用的输入方式。";
+    $("send").disabled=sending||!device?.online||!$("message").value.trim();
+    $("send").textContent=sending?"正在发送…":device?"发送到 "+device.name:"发送到选中设备";
+    $("message").readOnly=sending;
+    $("clear").disabled=sending||!$("message").value;
+
+    const available=device?.platform==="Ubuntu"&&device.online&&Boolean(pasteMode(device));
+    const target=available&&preferences.auto&&!autoPaused&&mode!=="clipboard"?device.id:"";
+    if(autoTarget!==target){
+        cancelAutoTimer();
+        autoTarget=target;
+    }
+    $("auto-send").checked=Boolean(autoTarget);
+    $("auto-send").disabled=sending||!available;
+    let autoNote;
+    if(autoTarget){
+        autoNote="文字稳定约 2 秒后，自动粘贴到当前输入框。";
+    }else if(!available){
+        autoNote="选中在线并启用了自动粘贴的 Ubuntu 后可用。";
+    }else if(autoPaused){
+        autoNote="上次自动发送已暂停，确认电脑状态后可重新打开。";
+    }else if(mode==="clipboard"){
+        autoNote="打开开关可切到自动粘贴。";
+    }else{
+        autoNote="打开后，文字稳定约 2 秒会自动发到所选 Ubuntu。";
+    }
+    if($("auto-note").textContent!==autoNote)$("auto-note").textContent=autoNote;
 }
 function updateCount(){$("counter").textContent=[...$("message").value].length+" / 20000";update()}
 async function showAuth(){
@@ -150,12 +290,6 @@ function cancelAutoTimer(){
     autoTimer=null;
 }
 
-function stopAuto(){
-    cancelAutoTimer();
-    autoTarget="";
-    $("auto-send").checked=false;
-}
-
 function scheduleAuto(){
     cancelAutoTimer();
     if(!autoTarget||composing||sending||!$("message").value.trim())return;
@@ -167,13 +301,11 @@ function scheduleAuto(){
 }
 
 $("auto-send").onchange=()=>{
-    if($("auto-send").checked){
-        const device=devices.find(d=>d.id===selected);
-        if($("mode").value==="clipboard")$("mode").value=device.modes.includes("normal")?"normal":"terminal";
-        autoTarget=selected;
-    }else{
-        stopAuto();
-    }
+    const device=currentDevice(), automaticMode=pasteMode(device);
+    preferences.auto=$("auto-send").checked;
+    autoPaused=false;
+    if(preferences.auto&&currentMode(device)==="clipboard"&&automaticMode)preferences.modes[device.id]=automaticMode;
+    savePreferences();
     update();
 };
 
@@ -184,13 +316,24 @@ $("message").addEventListener("input",event=>{
 });
 $("message").addEventListener("compositionstart",()=>{composing=true;cancelAutoTimer()});
 $("message").addEventListener("compositionend",()=>{composing=false;updateCount();scheduleAuto()});
-$("mode").addEventListener("change",()=>{cancelAutoTimer();update()});
+$("mode").addEventListener("change",event=>{
+    if(!selected||!event.target.checked)return;
+    cancelAutoTimer();
+    preferences.modes[selected]=event.target.value;
+    savePreferences();
+    update();
+});
+document.addEventListener("visibilitychange",()=>{
+    cancelAutoTimer();
+    if(!document.hidden)refresh();
+});
+window.addEventListener("pagehide",cancelAutoTimer);
 $("clear").onclick=()=>{cancelAutoTimer();$("message").value="";updateCount();notice("status","")};
 $("send").onclick=()=>sendText(Boolean(autoTarget));
 
 async function sendText(automatic){
-    const device=devices.find(d=>d.id===selected);
-    const mode=$("mode").value, text=$("message").value;
+    const device=currentDevice();
+    const mode=currentMode(device), text=$("message").value;
     if(sending||!device?.online||!device.modes.includes(mode)||!text.trim())return;
     if(automatic&&(autoTarget!==device.id||mode==="clipboard"))return;
     const gen=generation;
@@ -225,7 +368,7 @@ async function sendText(automatic){
     }finally{
         if(gen===generation){
             if(automatic&&!pasted){
-                stopAuto();
+                autoPaused=true;
                 $("status").append(" · 自动发送已暂停");
             }
             sending=false;

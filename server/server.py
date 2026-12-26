@@ -21,7 +21,7 @@ MAX_TEXT = 20000
 ONLINE_SECONDS = 7
 MESSAGE_SECONDS = 20
 SESSION_SECONDS = 7 * 86400
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 PUBLIC_AUTH_PATHS = ("/api/login", "/api/setup", "/api/register")
 
 def token():
