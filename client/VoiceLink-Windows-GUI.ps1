@@ -20,6 +20,9 @@ if (-not $ownsWindow) {
 
 $script:worker = $null
 $script:closing = $false
+$script:exitRequested = $false
+$script:startHidden = $false
+$script:trayTipShown = $false
 $script:pendingAutoPaste = $null
 $configFolder = if ($ConfigDirectory) {$ConfigDirectory} else {Join-Path $env:LOCALAPPDATA 'VoiceLink'}
 $configFile = Join-Path $configFolder 'agent.json'
@@ -43,11 +46,54 @@ function New-Label([string]$Text, [int]$Size = 10) {
     return $label
 }
 
+function Set-TrayStatus([string]$Text) {
+    if ($null -eq $trayIcon) { return }
+    $summary = "VoiceLink - $Text"
+    if ($summary.Length -gt 63) { $summary = $summary.Substring(0, 63) }
+    $trayIcon.Text = $summary
+    if ($null -ne $trayStatusItem) { $trayStatusItem.Text = "状态：$Text" }
+}
+
 function Show-Status([string]$Title, [string]$Message, [Drawing.Color]$Color = $ink) {
     $statusLabel.Text = $Title
     $statusLabel.ForeColor = $Color
     $hintLabel.Text = $Message
     $hintLabel.Visible = [bool]$Message
+    Set-TrayStatus $Title
+}
+
+function Show-MainWindow {
+    $script:startHidden = $false
+    $form.Opacity = 1
+    $form.ShowInTaskbar = $true
+    $form.Show()
+    $form.WindowState = 'Normal'
+    $form.Activate()
+}
+
+function Hide-ToTray([bool]$ShowTip = $true) {
+    if ($null -eq $trayIcon -or -not $trayIcon.Visible) { return }
+    $form.ShowInTaskbar = $false
+    $form.Hide()
+    if ($ShowTip -and -not $script:trayTipShown) {
+        $script:trayTipShown = $true
+        $trayIcon.ShowBalloonTip(2500, 'VoiceLink 接收端', '已缩小到系统托盘，右击托盘图标可退出。', [Windows.Forms.ToolTipIcon]::Info)
+    }
+}
+
+function Request-Exit {
+    if ($script:closing) { return }
+    $script:exitRequested = $true
+    $script:closing = $true
+    if ($null -ne $trayIcon) { $trayIcon.Visible = $false }
+    $form.ShowInTaskbar = $false
+    $form.Hide()
+    if ($null -ne $script:worker) {
+        [void]$stopSignal.Set()
+    } else {
+        $timer.Stop()
+        $form.Close()
+    }
 }
 
 function Show-Pairing([string]$Address, [string]$Message) {
@@ -83,6 +129,30 @@ $form.Text = 'VoiceLink 接收端'
 $iconPath = Join-Path $PSScriptRoot 'voicelink.ico'
 if (Test-Path -LiteralPath $iconPath) { $form.Icon = [Drawing.Icon]::new($iconPath) }
 $form.MinimizeBox = $true
+
+$trayMenu = [Windows.Forms.ContextMenuStrip]::new()
+$openMenuItem = [Windows.Forms.ToolStripMenuItem]::new('打开 VoiceLink')
+$openMenuItem.Font = [Drawing.Font]::new($openMenuItem.Font, [Drawing.FontStyle]::Bold)
+$openMenuItem.Add_Click({ Show-MainWindow })
+$trayStatusItem = [Windows.Forms.ToolStripMenuItem]::new('状态：正在启动…')
+$trayStatusItem.Enabled = $false
+$exitMenuItem = [Windows.Forms.ToolStripMenuItem]::new('退出 VoiceLink')
+$exitMenuItem.Add_Click({ Request-Exit })
+[void]$trayMenu.Items.Add($openMenuItem)
+[void]$trayMenu.Items.Add($trayStatusItem)
+[void]$trayMenu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
+[void]$trayMenu.Items.Add($exitMenuItem)
+
+$trayIcon = [Windows.Forms.NotifyIcon]::new()
+$trayIcon.Icon = if ($null -ne $form.Icon) { $form.Icon } else { [Drawing.SystemIcons]::Application }
+$trayIcon.Text = 'VoiceLink 接收端'
+$trayIcon.ContextMenuStrip = $trayMenu
+$trayIcon.Visible = $true
+$trayIcon.Add_MouseClick({
+    param($sender, $eventArgs)
+    if ($eventArgs.Button -eq [Windows.Forms.MouseButtons]::Left) { Show-MainWindow }
+})
+$trayIcon.Add_DoubleClick({ Show-MainWindow })
 $form.Font = [Drawing.Font]::new('Segoe UI', 10)
 $form.ForeColor = $ink
 $form.BackColor = [Drawing.ColorTranslator]::FromHtml('#F8F9FB')
@@ -189,9 +259,7 @@ $timer = [Windows.Forms.Timer]::new()
 $timer.Interval = 125
 $timer.Add_Tick({
     if ($showWindow.WaitOne(0) -and -not $script:closing) {
-        $form.Show()
-        $form.WindowState = 'Normal'
-        $form.Activate()
+        Show-MainWindow
     }
     $entry = $null
     while ($states.TryDequeue([ref]$entry)) {
@@ -236,11 +304,29 @@ $timer.Add_Tick({
         $form.Close()
     }
 })
+$form.Add_Shown({
+    if ($script:startHidden) {
+        $script:startHidden = $false
+        Hide-ToTray $false
+        $form.Opacity = 1
+    }
+})
+$form.Add_Resize({
+    if (-not $script:closing -and -not $script:startHidden -and $form.WindowState -eq 'Minimized') {
+        Hide-ToTray $true
+    }
+})
 $form.Add_FormClosing({
     param($sender, $eventArgs)
+    if (-not $script:exitRequested -and $eventArgs.CloseReason -eq 'UserClosing') {
+        $eventArgs.Cancel = $true
+        Hide-ToTray $true
+        return
+    }
     if ($null -ne $script:worker -and $eventArgs.CloseReason -eq 'UserClosing') {
         $eventArgs.Cancel = $true
         $script:closing = $true
+        $trayIcon.Visible = $false
         [void]$stopSignal.Set()
         $form.Hide()
     }
@@ -248,7 +334,11 @@ $form.Add_FormClosing({
 
 try {
     if (Test-Path -LiteralPath $configFile) {
-        if ($Minimized) { $form.WindowState = 'Minimized' }
+        if ($Minimized) {
+            $script:startHidden = $true
+            $form.ShowInTaskbar = $false
+            $form.Opacity = 0
+        }
         Start-Receiver $null
     } else {
         Show-Pairing '' '在手机网页点「添加设备」获取配对码。HTTP 地址仅用于可信局域网。'
@@ -258,6 +348,11 @@ try {
 } finally {
     [void]$stopSignal.Set()
     $timer.Dispose()
+    if ($null -ne $trayIcon) {
+        $trayIcon.Visible = $false
+        $trayIcon.Dispose()
+    }
+    if ($null -ne $trayMenu) { $trayMenu.Dispose() }
     $form.Dispose()
     $stopSignal.Dispose()
     $showWindow.Dispose()

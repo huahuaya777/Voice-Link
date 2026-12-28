@@ -18,6 +18,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes nsis python3-pil
 
+      - name: Check PowerShell GUI syntax
+        if: runner.os == 'Linux'
+        run: |
+          if command -v pwsh >/dev/null; then
+            pwsh -NoLogo -NoProfile -Command '$errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile("client/VoiceLink-Windows-GUI.ps1", [ref]$null, [ref]$errors); if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_.ToString() }; exit 1 }; Write-Host "PowerShell syntax OK"'
+          fi
+
       - name: Build Windows Standalone and NAS Client installers
         run: |
           mkdir -p dist

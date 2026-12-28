@@ -210,7 +210,7 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 
 [下载 Windows NAS 桌面接收端（Windows 10/11 x64，含 VoiceLink 图标）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe) · [查看 v1.3.1 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1)
 
-用于 NAS 或 Docker Compose 部署时，安装 **VoiceLink NAS 接收端**，再双击桌面图标。窗口会显示 NAS 服务地址和连接状态，最小化后继续接收文字。已有 Windows 配对会自动恢复。首次使用时，在手机网页点「添加设备」，将配对码和 NAS 地址填入窗口。安装时可勾选登录 Windows 后最小化启动。关闭窗口会退出接收端。
+用于 NAS 或 Docker Compose 部署时，安装 **VoiceLink NAS 接收端**，再双击桌面图标。窗口会显示 NAS 服务地址和连接状态，**点关闭（×）或最小化会缩小到系统托盘**并在后台继续接收文字；双击/左键托盘图标恢复窗口，**右击托盘图标可完全退出**。已有 Windows 配对会自动恢复。首次使用时，在手机网页点「添加设备」，将配对码和 NAS 地址填入窗口。安装时可勾选登录 Windows 后最小化启动到托盘。
 
 在图形窗口勾选「允许手机自动粘贴」即可启用普通窗口或终端输入。已有配对可以在窗口里修改此设置。Preview 2 新增 VoiceLink 图标和可随时修改的自动粘贴开关（安装包目前未签名）。升级前请退出正在运行的旧接收端，再打开安装包。
 
