@@ -1,12 +1,18 @@
 # VoiceLink V1.0 receiver for Windows 10/11, Windows PowerShell 5.1.
 # Run in the interactive user session, without elevation.
-param([switch]$Reset)
+param(
+    [switch]$Reset,
+    [string]$ConfigDirectory,
+    [string]$LocalUrl,
+    [hashtable]$Pairing,
+    [System.Collections.Concurrent.ConcurrentQueue[object]]$StatusQueue,
+    [System.Threading.ManualResetEvent]$StopSignal
+)
 $ErrorActionPreference = 'Stop'
-$mutex = [System.Threading.Mutex]::new($false, ('Local\VoiceLinkReceiver-' + $env:USERNAME))
-try { $acquired = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $acquired = $true }
-if (-not $acquired) { Write-Warning 'VoiceLink is already running. Close it first.'; exit 1 }
+if ($LocalUrl -and $LocalUrl -notmatch '^http://127\.0\.0\.1:[0-9]+$') {throw 'Local server must use the loopback address.'}
 if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { throw 'Start this script using Start-Windows.cmd (STA required).' }
 Add-Type -AssemblyName System.Windows.Forms
+if (-not ('VoiceLinkKeys' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -45,9 +51,9 @@ public static class VoiceLinkKeys {
     }
 }
 '@
-$ConfigDir = Join-Path $env:LOCALAPPDATA 'VoiceLink'
+}
+$ConfigDir = if ($ConfigDirectory) {$ConfigDirectory} else {Join-Path $env:LOCALAPPDATA 'VoiceLink'}
 $ConfigFile = Join-Path $ConfigDir 'agent.json'
-if ($Reset -and (Test-Path $ConfigFile)) { Remove-Item -LiteralPath $ConfigFile -Force }
 function Validate-Server([string]$Value) {
     $Value=$Value.Trim().TrimEnd('/')
     $u=$null
@@ -67,57 +73,140 @@ function Set-TextClipboard([string]$Text) {
     }
     throw 'Clipboard is busy or unavailable.'
 }
-if (-not (Test-Path $ConfigFile)) {
+function Read-Pairing {
     Write-Host 'VoiceLink first-time setup'
-    $server=Validate-Server (Read-Host 'Server URL (e.g. http://192.0.2.10:8788)')
-    if ($server.StartsWith('http://')) {
+    $server = if ($LocalUrl) {Validate-Server $LocalUrl} else {Validate-Server (Read-Host 'Server URL (e.g. http://192.0.2.10:8788)')}
+    if (-not $LocalUrl -and $server.StartsWith('http://')) {
         Write-Warning 'HTTP is unencrypted. Use only on a trusted private LAN.'
-        if ((Read-Host 'Continue? [y/N]') -ne 'y') { exit }
+        if ((Read-Host 'Continue? [y/N]') -ne 'y') { return }
     }
     $code=(Read-Host 'One-time pairing code').Trim()
     $name=(Read-Host "Computer name (default: $env:COMPUTERNAME)").Trim()
     if (-not $name) { $name=$env:COMPUTERNAME }
     $allow=((Read-Host 'Allow automatic paste from your phone? [y/N]') -eq 'y')
-    $reg=Call-Api $server '/api/pair' @{code=$code;name=$name;platform='Windows'}
-    New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
-    @{server=$server;device_id=$reg.device_id;token=$reg.token;allow_paste=$allow}|ConvertTo-Json|Set-Content -LiteralPath $ConfigFile -Encoding UTF8
+    return @{server=$server; code=$code; name=$name; allow_paste=$allow}
 }
-$conf=Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8|ConvertFrom-Json
-$server=Validate-Server $conf.server
-$modes=@('clipboard')
-if ($conf.allow_paste -eq $true) {$modes+=@('normal','terminal')}
-Write-Host "VoiceLink connected to $server; modes: $($modes -join ', ')"
-Write-Host 'Minimize this window while working. Close it or press Ctrl+C to disconnect.'
-$previousError=$false
-while ($true) {
+
+function Save-Pairing([hashtable]$Values) {
+    $server = Validate-Server $Values.server
+    if (-not $Values.code) { throw 'Enter the pairing code shown on the phone.' }
+    $reg=Call-Api $server '/api/pair' @{code=$Values.code;name=$Values.name;platform='Windows'}
+    New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
+    $temp = Join-Path $ConfigDir ('agent-' + [Guid]::NewGuid() + '.tmp')
     try {
-        $answer=Call-Api $server '/api/agent/poll' @{device_id=$conf.device_id;modes=$modes} $conf.token
-        if ($previousError) {Write-Host 'Connection restored.'}
-        $previousError=$false
-        $m=$answer.message
-        if ($null -ne $m) {
-            $status='failed'; $detail=''
-            try {
-                if ($m.mode -notin $modes) {throw 'Selected mode is disabled.'}
-                $focus=[VoiceLinkKeys]::GetForegroundWindow()
-                Set-TextClipboard ([string]$m.text)
-                $status='clipboard_ready'
-                if ($m.mode -ne 'clipboard') {
-                    if ($focus -ne [IntPtr]::Zero -and $focus -eq [VoiceLinkKeys]::GetForegroundWindow() -and [VoiceLinkKeys]::Paste($m.mode -eq 'terminal')) {
-                        $status='paste_requested'
-                    } else {$detail='Paste unavailable; text is on clipboard. Paste manually.'}
-                }
-            } catch {$detail='Clipboard or input operation failed.'; $status='failed'}
-            Write-Host "Received: $status"
-            try {Call-Api $server '/api/agent/ack' @{device_id=$conf.device_id;message_id=$m.id;status=$status;detail=$detail} $conf.token|Out-Null}
-            catch {Write-Warning 'Acknowledgment failed; will not paste again.'}
+        @{server=$server;device_id=$reg.device_id;token=$reg.token;allow_paste=$Values.allow_paste} |
+            ConvertTo-Json | Set-Content -LiteralPath $temp -Encoding UTF8
+        if ([IO.File]::Exists($ConfigFile)) {
+            [IO.File]::Replace($temp, $ConfigFile, [NullString]::Value)
+        } else {
+            [IO.File]::Move($temp, $ConfigFile)
         }
-        Start-Sleep -Milliseconds 700
-    } catch {
-        if ($_.Exception.Response -and ([int]$_.Exception.Response.StatusCode -eq 401)) {
-            Write-Warning 'Pairing revoked. Run Reset-Windows.cmd to pair again.'; exit 1
-        }
-        if (-not $previousError) {Write-Warning 'Connection interrupted. Retrying...'}
-        $previousError=$true; Start-Sleep -Seconds 3
+    } finally {
+        [IO.File]::Delete($temp)
     }
+}
+
+function Publish-State([string]$State, [string]$Address = '', [bool]$AutoPaste = $false) {
+    if ($null -ne $StatusQueue) {
+        $StatusQueue.Enqueue(@{state=$State; server=$Address; auto=$AutoPaste})
+        return
+    }
+    switch ($State) {
+        'connecting' { Write-Host "Connecting to $Address. Minimize this window to keep receiving." }
+        'online' { Write-Host "VoiceLink connected to $Address." }
+        'reconnecting' { Write-Warning 'Connection interrupted. Retrying...' }
+        'revoked' { Write-Warning 'Pairing revoked. Run Reset-Windows.cmd to pair again.' }
+    }
+}
+
+function Wait-Receiver([int]$Milliseconds) {
+    if ($null -eq $StopSignal) {
+        Start-Sleep -Milliseconds $Milliseconds
+        return $false
+    }
+    return $StopSignal.WaitOne($Milliseconds)
+}
+
+function Receive-Text($Conf, [string]$Server) {
+    $modes=@('clipboard')
+    $automatic = $Conf.allow_paste -eq $true
+    if ($automatic) {$modes+=@('normal','terminal')}
+    Publish-State 'connecting' $Server $automatic
+    $previous = 'connecting'
+    while ($null -eq $StopSignal -or -not $StopSignal.WaitOne(0)) {
+        $delay = 700
+        try {
+            $answer=Call-Api $Server '/api/agent/poll' @{device_id=$Conf.device_id;modes=$modes} $Conf.token
+        } catch {
+            if ($_.Exception.Response -and ([int]$_.Exception.Response.StatusCode -eq 401)) {
+                Publish-State 'revoked' $Server $automatic
+                return $false
+            }
+            if ($previous -ne 'reconnecting') { Publish-State 'reconnecting' $Server $automatic }
+            $previous = 'reconnecting'
+            if (Wait-Receiver 3000) { break }
+            continue
+        }
+        if ($null -ne $StopSignal -and $StopSignal.WaitOne(0)) { break }
+        if ($previous -ne 'online') { Publish-State 'online' $Server $automatic }
+        $previous = 'online'
+        $m=$answer.message
+        if ($null -eq $m) {
+            if (Wait-Receiver $delay) { break }
+            continue
+        }
+        $status='failed'; $detail=''
+        try {
+            if ($m.mode -notin $modes) {throw 'Selected mode is disabled.'}
+            $focus=[VoiceLinkKeys]::GetForegroundWindow()
+            Set-TextClipboard ([string]$m.text)
+            $status='clipboard_ready'
+            if ($m.mode -ne 'clipboard') {
+                if ($focus -ne [IntPtr]::Zero -and $focus -eq [VoiceLinkKeys]::GetForegroundWindow() -and [VoiceLinkKeys]::Paste($m.mode -eq 'terminal')) {
+                    $status='paste_requested'
+                } else {$detail='Paste unavailable; text is on clipboard. Paste manually.'}
+            }
+        } catch {$detail='Clipboard or input operation failed.'; $status='failed'}
+        if ($null -eq $StatusQueue) { Write-Host "Received: $status" }
+        try {Call-Api $Server '/api/agent/ack' @{device_id=$Conf.device_id;message_id=$m.id;status=$status;detail=$detail} $Conf.token|Out-Null}
+        catch {Write-Warning 'Acknowledgment failed; will not paste again.'}
+        if (Wait-Receiver $delay) { break }
+    }
+    return $true
+}
+
+$mutexName = if ($ConfigDirectory) {'Local\VoiceLinkDesktopReceiver-'} else {'Local\VoiceLinkReceiver-'}
+$mutex = [Threading.Mutex]::new($false, ($mutexName + $env:USERNAME))
+try { $acquired = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $acquired = $true }
+if (-not $acquired) {
+    $mutex.Dispose()
+    Publish-State 'busy'
+    if ($null -eq $StatusQueue) { throw 'VoiceLink is already running. Close it first.' }
+    return
+}
+try {
+    if ($Reset -and (Test-Path $ConfigFile)) { Remove-Item -LiteralPath $ConfigFile -Force }
+    if ($null -eq $Pairing -and -not (Test-Path -LiteralPath $ConfigFile)) {
+        if ($null -ne $StatusQueue) {
+            Publish-State 'pair_required'
+            return
+        }
+        $Pairing = Read-Pairing
+        if ($null -eq $Pairing) { return }
+    }
+    if ($null -ne $Pairing) {
+        try { Save-Pairing $Pairing }
+        catch {
+            if ($null -eq $StatusQueue) { throw }
+            Publish-State 'pair_failed' $Pairing.server
+            return
+        }
+    }
+    $conf=Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8|ConvertFrom-Json
+    $server = if ($LocalUrl) {Validate-Server $LocalUrl} else {Validate-Server $conf.server}
+    $healthy = Receive-Text $conf $server
+    if (-not $healthy -and $null -eq $StatusQueue) { exit 1 }
+} finally {
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
 }

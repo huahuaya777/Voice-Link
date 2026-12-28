@@ -149,12 +149,17 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 
 ### Windows
 
-1. 解压 Windows 接收端 ZIP，保持三个文件在同一个目录。
-2. 双击 `Start-Windows.cmd`，按提示输入服务地址、一次性配对码和设备名称。
-3. 要使用普通窗口或终端自动粘贴，在初始化时允许自动粘贴。
-4. 接收端可以最小化。关闭窗口后，该设备会在手机端变为离线。
+#### NAS 图形接收端（预览）
 
-重新配对时，先关闭运行中的接收端，再用 `Reset-Windows.cmd`。建议先在普通记事本里验收。
+[下载 Windows 10/11 x64 安装包](https://github.com/huahuaya777/Voice-Link/releases/download/windows-nas-v1.0.0-preview.1/VoiceLink-NAS-Receiver-Setup-x64.exe) · [查看发布说明](https://github.com/huahuaya777/Voice-Link/releases/tag/windows-nas-v1.0.0-preview.1)
+
+安装后双击桌面的「VoiceLink NAS 接收端」。窗口显示 NAS 服务地址和连接状态，最小化后继续接收文字。安装时可以选择登录 Windows 后最小化启动。
+
+已有 Windows 配对会自动沿用。首次连接时，在手机网页点「添加设备」，把 NAS 地址和一次性配对码填到窗口。需要自动粘贴时勾选「允许手机触发自动粘贴」。如果旧的终端接收端还在运行，先退出旧接收端。
+
+#### 终端接收端
+
+已有 Windows 接收端 ZIP 的用户可继续双击 `Start-Windows.cmd`。首次运行时填写服务地址、配对码和设备名称。需要重新配对时，退出接收端后运行 `Reset-Windows.cmd`。
 
 ## Ubuntu 自动输入
 
