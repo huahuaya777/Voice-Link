@@ -4,15 +4,17 @@
 
 <h1 align="center">Voice Link</h1>
 <p align="center"><strong>用手机口述，把文字输入到选中的 Windows 或 Ubuntu 电脑。</strong></p>
-<p align="center">局域网自托管 · Windows 和 Ubuntu 自动输入 · 白色与黑色主题 · Docker Compose</p>
+<p align="center">局域网自托管 · NAS 部署 / Windows 自部署 · Windows &amp; Ubuntu 自动输入 · 白色与黑色主题</p>
 
 <p align="center">
   <a href="https://github.com/huahuaya777/Voice-Link/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/huahuaya777/Voice-Link?display_name=tag&style=flat-square&color=356857"></a>
-  <a href="https://hub.docker.com/r/huahua777/voicelink/tags"><img alt="Docker Hub 镜像" src="https://img.shields.io/badge/Docker_Hub-linux%2Famd64-2463A0?style=flat-square&logo=docker&logoColor=white"></a>
+  <a href="https://hub.docker.com/r/huahua777/voicelink/tags"><img alt="Docker Hub 镜像" src="https://img.shields.io/badge/Docker_Hub-1.3.1%20%7C%20linux%2Famd64-2463A0?style=flat-square&logo=docker&logoColor=white"></a>
+  <a href="https://github.com/huahuaya777/Voice-Link/releases/tag/windows-desktop-v1.3.1-preview.2"><img alt="Windows 自部署" src="https://img.shields.io/badge/Windows_%E8%87%AA%E9%83%A8%E7%BD%B2-Preview_2-2D6A4F?style=flat-square"></a>
   <a href="#平台与输入方式"><img alt="Ubuntu 和 Windows" src="https://img.shields.io/badge/接收端-Ubuntu%20%7C%20Windows-495D55?style=flat-square"></a>
 </p>
 
 <p align="center">
+  <a href="#两种部署方式">两种部署方式</a> ·
   <a href="#130-新版输入界面">新版界面</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#电脑接收端">电脑接收端</a> ·
@@ -29,12 +31,22 @@ Voice Link 是一个自托管的跨设备语音输入工具。用手机浏览器
 - **在多台电脑间选择目标**。设备列表显示在线状态，每次只投递到选中的一台。
 - **给不同用户使用**。管理员可以添加用户、重置用户密码和控制自主注册。每个用户管理自己配对的设备。
 
+## 两种部署方式
+
+VoiceLink 现在支持两种部署方式，按自己的设备环境二选一即可：
+
+| 部署方式 | 适合谁 | 核心特点 | 入口 |
+| --- | --- | --- | --- |
+| **1. NAS 部署（Docker Compose）** | 有 NAS、PVE LXC、虚拟机或常开服务器 | 电脑关机也能保持服务在线，多台 Windows / Ubuntu 电脑共用一个服务；Docker Hub 已发布 `huahua777/voicelink:1.3.1` 与 `latest`（`linux/amd64`），同时提供离线镜像。 | [Docker Compose 部署](#docker-compose-部署) · [Docker Hub](https://hub.docker.com/r/huahua777/voicelink/tags) · [离线镜像 v1.3.1](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar) |
+| **2. Windows 自部署（预览版）** | 只有一台 Windows 10/11 电脑，不想装 Docker 或折腾 NAS | 双击安装包即可独立运行，内置同版 `1.3.1` 服务端、运行时和图形接收端；连接面板直接显示手机要访问的局域网网址和初始化码。 | [Windows 安装版指南](docs/windows-desktop.md) · [下载 Windows 自部署 Preview 2](https://github.com/huahuaya777/Voice-Link/releases/download/windows-desktop-v1.3.1-preview.2/VoiceLink-Windows-Setup-Preview-2-x64.exe) |
+
 ## 1.3.1 NAS 服务
 
 Windows 和 Ubuntu 都支持「说完自动输入到电脑」。选中在线且允许自动粘贴的电脑后，手机文字稳定约 2 秒就会发出。在电脑上确认后按回车提交。
 
 - [Docker Hub 镜像标签](https://hub.docker.com/r/huahua777/voicelink/tags)已发布 `huahua777/voicelink:1.3.1` 与 `latest`（`linux/amd64`），摘要为 `sha256:120e58593378473aab87d7efe22dde95db11347a67326236abf5c0eddf709879`。
 - [下载离线镜像（linux/amd64）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar)。
+- Windows 自部署版内置同版 `1.3.1` 服务，见 [Windows 自部署 Preview 2 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/windows-desktop-v1.3.1-preview.2)（未签名预览版）。
 
 ## 1.3.0 新版输入界面
 
@@ -82,7 +94,25 @@ flowchart LR
 
 ## 快速开始
 
-### 1. 部署服务
+| 部署方式 | 适用场景 | 如何开始 |
+| --- | --- | --- |
+| **1. NAS 部署（Docker Compose）** | 希望在 NAS、LXC、虚拟机或常开的服务器上持续运行 | 按下面的步骤部署服务，再在电脑上安装接收端。 |
+| **2. Windows 自部署（预览）** | 直接用自己的 Windows 10/11 电脑接收文字，服务也在这台电脑运行 | 下载并双击 [Windows 自部署 Preview 2 安装包](https://github.com/huahuaya777/Voice-Link/releases/download/windows-desktop-v1.3.1-preview.2/VoiceLink-Windows-Setup-Preview-2-x64.exe)，打开连接面板，按提示用手机访问局域网地址。见 [Windows 安装指南](docs/windows-desktop.md)。 |
+
+### Windows 自部署（预览版）
+
+不想折腾 Docker 或没有 NAS 时，在一台 Windows 10/11 x64 电脑上直接安装即可使用：
+
+1. 下载 [VoiceLink-Windows-Setup-Preview-2-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/windows-desktop-v1.3.1-preview.2/VoiceLink-Windows-Setup-Preview-2-x64.exe)（内置 `1.3.1` 服务与接收端，目前为未签名预览版）。
+2. 双击安装，完成后浏览器会自动打开 **VoiceLink 连接面板**，显示手机要打开的 `http://电脑局域网IP:端口/` 和一次性初始化码。
+3. 手机与电脑在同一局域网下打开该地址，创建管理员账号。
+4. 从开始菜单打开 **VoiceLink 接收端**，填入「添加设备」生成的一次性配对码，并勾选「允许手机自动粘贴」。
+
+完整说明、防火墙提示、升级方式与源码构建见 [docs/windows-desktop.md](docs/windows-desktop.md)。
+
+### Docker Compose 部署
+
+#### 1. 部署服务
 
 在要运行 Docker 的电脑、NAS 或虚拟机中执行。支持 Docker 的 Proxmox LXC 也可以作为部署位置。
 
@@ -100,9 +130,9 @@ docker compose up -d
 docker compose ps
 ```
 
-用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `ok: true` 和当前服务版本。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
+用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `{"ok": true, "version": "1.3.1"}`。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
 
-### 2. 创建管理员
+#### 2. 创建管理员
 
 在部署目录用下面的命令查看一次性初始化码。
 
@@ -114,7 +144,7 @@ docker compose exec voicelink cat /data/setup-code
 
 初始化码只用于创建首个管理员。也可以在首次部署前，用 `.env` 的 `VOICELINK_SETUP_CODE` 设置 16–128 字符的初始化码。请在本机保管初始化码和密码。
 
-### 3. 配对电脑
+#### 3. 配对电脑
 
 1. 手机上登录 VoiceLink，点「添加设备」拿到一次性配对码。配对码仅能使用一次，5 分钟有效。
 2. 在电脑启动接收端，输入服务器地址、配对码和设备名称。
@@ -124,9 +154,25 @@ docker compose exec voicelink cat /data/setup-code
 
 ## 电脑接收端
 
-可以在 [v1.3.0 接收端发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.0) 下载对应系统的接收端 ZIP，也可直接使用仓库 [client](client/) 目录。
+- Windows 自部署（内置服务 + 接收端）：[windows-desktop-v1.3.1-preview.2](https://github.com/huahuaya777/Voice-Link/releases/tag/windows-desktop-v1.3.1-preview.2)
+- Windows NAS 图形接收端（连接已有 NAS）：[windows-nas-v1.0.0-preview.2](https://github.com/huahuaya777/Voice-Link/releases/tag/windows-nas-v1.0.0-preview.2)
+- Ubuntu 图形接收端预览：[ubuntu-desktop-v1.0.0-preview.1](https://github.com/huahuaya777/Voice-Link/releases/tag/ubuntu-desktop-v1.0.0-preview.1)
+- 早期终端版接收端 ZIP：[v1.3.0 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.0)，也可直接使用仓库 [client](client/) 目录。
 
 ### Ubuntu
+
+[下载 Ubuntu 图形接收端预览 ZIP](https://github.com/huahuaya777/Voice-Link/releases/download/ubuntu-desktop-v1.0.0-preview.1/VoiceLink-Ubuntu-Desktop-Preview.zip) · [查看发布说明](https://github.com/huahuaya777/Voice-Link/releases/tag/ubuntu-desktop-v1.0.0-preview.1)
+
+图形接收端从桌面或应用菜单打开「VoiceLink 接收端」。窗口显示 NAS 地址和连接状态，最小化后继续接收文字。已有配对会自动恢复。首次配对时，在手机网页点击「添加设备」，将一次性配对码填到接收端。
+
+在图形接收端解压目录执行安装。若从仓库安装，先进入 `client` 目录。
+
+```bash
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+/usr/bin/python3 install-ubuntu.py
+```
+
+按桌面会话类型安装剪贴板和自动粘贴依赖。以下命令也适用于只运行终端版接收端的情况。
 
 在 Ubuntu 图形桌面的终端用以下命令查看会话类型。
 
@@ -156,46 +202,38 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 
 ### Windows
 
-#### NAS 图形接收端（预览）
+[下载 Windows NAS 图形接收端 Preview 2（Windows 10/11 x64）](https://github.com/huahuaya777/Voice-Link/releases/download/windows-nas-v1.0.0-preview.2/VoiceLink-NAS-Receiver-Setup-Preview-2-x64.exe) · [查看发布说明](https://github.com/huahuaya777/Voice-Link/releases/tag/windows-nas-v1.0.0-preview.2)
 
-[下载 Windows 10/11 x64 安装包](https://github.com/huahuaya777/Voice-Link/releases/download/windows-nas-v1.0.0-preview.1/VoiceLink-NAS-Receiver-Setup-x64.exe) · [查看发布说明](https://github.com/huahuaya777/Voice-Link/releases/tag/windows-nas-v1.0.0-preview.1)
+用于 NAS 或 Docker Compose 部署时，安装 **VoiceLink NAS 接收端**，再双击桌面图标。窗口会显示 NAS 服务地址和连接状态，最小化后继续接收文字。已有 Windows 配对会自动恢复。首次使用时，在手机网页点「添加设备」，将配对码和 NAS 地址填入窗口。安装时可勾选登录 Windows 后最小化启动。关闭窗口会退出接收端。
 
-安装后双击桌面的「VoiceLink NAS 接收端」。窗口显示 NAS 服务地址和连接状态，最小化后继续接收文字。安装时可以选择登录 Windows 后最小化启动。
+在图形窗口勾选「允许手机自动粘贴」即可启用普通窗口或终端输入。已有配对可以在窗口里修改此设置。Preview 2 新增 VoiceLink 图标和可随时修改的自动粘贴开关（安装包目前未签名）。升级前请退出正在运行的旧接收端，再打开安装包。
 
-已有 Windows 配对会自动沿用。首次连接时，在手机网页点「添加设备」，把 NAS 地址和一次性配对码填到窗口。需要自动粘贴时勾选「允许手机触发自动粘贴」。如果旧的终端接收端还在运行，先退出旧接收端。
-
-#### 终端接收端
-
-已有 Windows 接收端 ZIP 的用户可继续双击 `Start-Windows.cmd`。首次运行时填写服务地址、配对码和设备名称。需要重新配对时，退出接收端后运行 `Reset-Windows.cmd`。
+如果你使用的是 **Windows 自部署版**，则无需另行安装 NAS 接收端——直接从开始菜单启动自带的「VoiceLink 接收端」，服务地址会自动填入。已有 Windows 接收端 ZIP 的用户仍可通过 `Start-Windows.cmd` 启动终端版。
 
 ## 说完自动输入到电脑
 
-1. 在 Windows 接收端允许自动粘贴。Ubuntu 可用 `--direct-input` 启动接收端，Wayland 弹出授权时允许使用键盘。
+1. 在 Windows 接收端勾选「允许手机自动粘贴」。在 Ubuntu 启动图形接收端，Wayland 弹出系统授权时允许使用键盘。
 2. 在电脑上把光标放进目标应用的输入框。
 3. 在手机网页选中这台在线电脑。普通输入框点「普通窗口」，终端点「终端」。
-4. 确认「说完自动输入到电脑」开关已打开，再用手机输入法口述。
+4. 确认「说完自动输入到电脑」已打开，再用手机输入法口述。
 5. 文字稳定约 2 秒后，网页会发送并请求粘贴。看到文字出现在电脑后，再按回车提交。
 
 该模式根据文本是否继续变化判断发送时机。连续口述中较长的停顿可能提前发送一段文字。切换目标、切换输入方式或将网页切到后台都会取消等待中的自动发送。切换到剪贴板时会暂停自动输入，返回自动粘贴模式时会按已保存的开关设置恢复。
 
 ### Ubuntu 登录自启
 
-先完成首次配对，然后将以下配置保存为 `~/.config/autostart/voicelink-receiver.desktop`，并把 `Exec` 里的路径换成实际安装位置。
+先完成首次配对，再启用图形接收端的登录后台启动。
 
-```ini
-[Desktop Entry]
-Type=Application
-Name=VoiceLink 接收端
-Exec=/usr/bin/bash "/绝对路径/start-ubuntu.sh" --direct-input
-Terminal=false
+```bash
+/usr/bin/python3 install-ubuntu.py --autostart
 ```
 
-在 GNOME Wayland 下，后台启动仍可能弹出系统键盘授权。接收端使用系统门户的键盘权限，权限可在桌面会话中撤销。
+登录后，接收端在后台启动。双击桌面图标可以打开同一个窗口。GNOME Wayland 需要键盘权限时，Ubuntu 会显示系统「分享」窗口。
 
 ## 账号、设备和数据
 
 - **自主注册**。初始关闭。管理员可在「用户管理」开启、关闭，或直接添加用户。
-- **密码管理**。用户在「账号」修改自己的密码，管理员可重置普通用户密码。修改或重置密码会撤销相关旧会话和未使用的配对码。
+- **密码管理**。用户在「账号」填写当前密码和新密码，即可修改自己的密码。管理员可在「用户管理」重置普通用户密码。新密码至少 6 个字符，修改或重置密码会撤销相关旧会话和未使用的配对码。
 - **设备管理**。可查看在线状态、重命名或移除自己的设备，移除会撤销该设备的连接凭据。
 - **本地数据卷**。账号、密码哈希与设备记录保存在 `voicelink_data` 卷。待发送文字在内存中短暂排队，投递或到期后清除。
 - **访问范围**。HTTP 适用于可信局域网环境，传输未加密。需要跨网络访问时，使用受控 VPN 或配置 HTTPS，避免直接把控制端口开放到公网。
@@ -213,9 +251,11 @@ Terminal=false
 docker compose pull && docker compose up -d
 ```
 
-Docker Hub 的版本标签固定到对应版本，`latest` 会随发布更新。支持自动粘贴的 Windows 和 Ubuntu 接收端可以继续使用。原账号与设备配对沿用现有数据卷。
+`1.3.1` 固定到该版本，`latest` 已指向 `1.3.1`（`sha256:120e58593378473aab87d7efe22dde95db11347a67326236abf5c0eddf709879`）。Windows 免点发送需要 1.3.1 或更新版服务。Ubuntu 接收端已支持 1.2.0 的自动粘贴时，可以继续使用。原账号和设备配对会保留在原数据卷。
 
-使用[离线镜像](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar)时，在 NAS 或 LXC 上执行 `docker load -i voicelink-1.3.1-linux-amd64.tar`，将原 Compose 的镜像设为 `huahua777/voicelink:1.3.1`，然后在原部署目录运行 `docker compose up -d --pull never`。
+使用 [GitHub 的 1.3.1 离线镜像](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar)时，在 NAS 或 LXC 上执行 `docker load -i voicelink-1.3.1-linux-amd64.tar`，将原 Compose 的镜像改为 `huahua777/voicelink:1.3.1`，然后在原部署目录运行 `docker compose up -d --pull never`。
+
+Windows 自部署版升级时，直接运行新版安装包即可覆盖升级，现有账号和设备配对保留在 `%LOCALAPPDATA%\VoiceLink\Desktop`。
 
 ## 常见问题
 

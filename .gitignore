@@ -12,3 +12,4 @@ devices.json
 agent.json
 *.zip
 *.tar
+/dist/

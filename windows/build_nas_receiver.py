@@ -23,8 +23,10 @@ def main():
         stage = Path(directory)
         for name in ("VoiceLink-Windows.ps1", "VoiceLink-Windows-GUI.ps1"):
             shutil.copyfile(PROJECT / "client" / name, stage / name)
+        icon = stage / "voicelink.ico"
+        shutil.copyfile(PROJECT / "windows" / icon.name, icon)
         launcher = stage / "VoiceLink-NAS-Receiver.exe"
-        subprocess.run([args.makensis, f"{flag}OUTPUT={launcher}",
+        subprocess.run([args.makensis, f"{flag}OUTPUT={launcher}", f"{flag}ICON={icon}",
                         str(PROJECT / "windows/nas_receiver_launcher.nsi")], check=True)
         subprocess.run([args.makensis, f"{flag}OUTPUT={output}", f"{flag}STAGING={stage}",
                         str(PROJECT / "windows/nas_receiver_setup.nsi")], check=True)

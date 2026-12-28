@@ -4,6 +4,7 @@ Target amd64-unicode
 
 Name "VoiceLink NAS 接收端"
 OutFile "${OUTPUT}"
+Icon "${ICON}"
 RequestExecutionLevel user
 SilentInstall silent
 AutoCloseWindow true

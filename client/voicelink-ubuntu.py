@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Ubuntu desktop agent. Run as the logged-in desktop user, never root."""
-import argparse, atexit, fcntl, getpass, json, os, shutil, subprocess, sys, time
+import argparse, fcntl, getpass, json, os, shutil, subprocess, sys, tempfile, time
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -29,12 +30,37 @@ def pair():
     code=getpass.getpass("一次性配对码：").strip()
     name=input("电脑名称（默认 Ubuntu Desktop）：").strip() or "Ubuntu Desktop"
     allow=input("允许手机触发自动粘贴？[y/N] ").strip().lower()=="y"
-    reg=api(url,"/api/pair",{"code":code,"name":name,"platform":"Ubuntu"})
+    return pair_device(url, code, name, allow)
+
+def pair_device(url, code, name, allow):
+    url = validate_url(url)
+    if not code.strip():
+        raise ValueError("请输入手机网页上的一次性配对码。")
+    reg=api(url,"/api/pair",{"code":code.strip(),"name":name.strip() or "Ubuntu Desktop","platform":"Ubuntu"})
     conf={"server":url,"device_id":reg["device_id"],"token":reg["token"],"allow_paste":allow}
     CONFIG.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-    fd=os.open(CONFIG,os.O_CREAT|os.O_WRONLY|os.O_TRUNC,0o600)
-    with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(conf,f,ensure_ascii=False,indent=2)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CONFIG.parent, delete=False) as f:
+        temp_path = Path(f.name)
+        try:
+            json.dump(conf, f, ensure_ascii=False, indent=2)
+            f.close()
+            temp_path.replace(CONFIG)
+        finally:
+            temp_path.unlink(missing_ok=True)
     return conf
+
+@contextmanager
+def agent_lock():
+    CONFIG.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (CONFIG.parent / "agent.lock").open("a") as lockfile:
+        try:
+            fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError("已有 VoiceLink 接收端在运行，请先退出旧接收端。") from exc
+        yield
+
+class PairingExpired(RuntimeError):
+    pass
 
 class Desktop:
     def __init__(self,allow,wayland_paste=False,direct_input=False):
@@ -109,6 +135,44 @@ class Desktop:
                 self.modes = ["clipboard"]
             return "clipboard_ready","自动粘贴不可用，请手动粘贴"
 
+def receive(conf, desktop, notify, stopped=lambda: False, wait=time.sleep):
+    url = validate_url(conf["server"])
+    state = None
+    while not stopped():
+        delay = .7
+        try:
+            payload={"device_id":conf["device_id"],"modes":desktop.modes}
+            answer=api(url,"/api/agent/poll",payload,conf["token"])
+            if stopped():
+                return
+            if state != "online":
+                state = "online"
+                notify(state, "", desktop.auto)
+            m=answer.get("message")
+            if m:
+                try: status,detail=desktop.deliver(m)
+                except Exception as e: status,detail="failed","剪贴板写入失败："+type(e).__name__
+                notify("received", status, desktop.auto)
+                try: api(url,"/api/agent/ack",{"device_id":conf["device_id"],"message_id":m["id"],"status":status,"detail":detail},conf["token"])
+                except Exception: notify("ack_failed", "", desktop.auto)
+        except (OSError, ValueError) as exc:
+            if isinstance(exc, HTTPError) and exc.code == 401:
+                raise PairingExpired("配对已失效，请重新配对。") from exc
+            if state != "reconnecting":
+                state = "reconnecting"
+                notify(state, "", desktop.auto)
+            delay = 3
+        wait(delay)
+
+def cli_status(state, detail, _automatic):
+    messages = {
+        "online": "已连接",
+        "reconnecting": "连接失败，等待重连",
+        "received": f"接收：{detail}",
+        "ack_failed": "回执未送达；不自动重新粘贴。",
+    }
+    print(messages[state], flush=True)
+
 def main():
     p=argparse.ArgumentParser(description="VoiceLink Ubuntu receiver")
     p.add_argument("--reset",action="store_true",help="删除本地配置并重新配对（旧设备需在手机端移除）")
@@ -116,42 +180,22 @@ def main():
     input_options.add_argument("--direct-input",action="store_true",help="允许本次运行自动粘贴，Ubuntu Wayland 需要桌面键盘授权")
     input_options.add_argument("--wayland-auto",action="store_true",help="仅在已由用户配置好 ydotoold 和权限后启用")
     args=p.parse_args()
-    if hasattr(os,"geteuid") and os.geteuid()==0: sys.exit("请勿使用 sudo/root 运行桌面接收端")
-    CONFIG.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-    lockfile=open(CONFIG.parent/"agent.lock","a")
-    try: fcntl.flock(lockfile,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    except BlockingIOError: sys.exit("已有 VoiceLink 接收端在运行，请先关闭它。")
-    if args.reset and CONFIG.exists(): CONFIG.unlink()
-    conf=json.loads(CONFIG.read_text()) if CONFIG.exists() else pair()
-    url=validate_url(conf["server"])
-    desktop=Desktop(conf.get("allow_paste",False),args.wayland_auto,args.direct_input)
-    atexit.register(desktop.close)
-    print(f"VoiceLink · {desktop.session} · {', '.join(desktop.modes)}\n连接 {url}；Ctrl+C 退出。",flush=True)
-    if desktop.auto:
-        print("请把光标放到要输入的窗口。接收端只粘贴文字，回车由你自己按。",flush=True)
-    error_shown=False
-    while True:
+    if os.geteuid() == 0: sys.exit("请勿使用 sudo/root 运行桌面接收端")
+    with agent_lock():
+        if args.reset:
+            CONFIG.unlink(missing_ok=True)
+        conf=json.loads(CONFIG.read_text()) if CONFIG.exists() else pair()
+        url=validate_url(conf["server"])
+        desktop=Desktop(conf.get("allow_paste",False),args.wayland_auto,args.direct_input)
         try:
-            payload={"device_id":conf["device_id"],"modes":desktop.modes}
-            answer=api(url,"/api/agent/poll",payload,conf["token"])
-            if error_shown: print("连接恢复",flush=True)
-            error_shown=False
-            m=answer.get("message")
-            if m:
-                try: status,detail=desktop.deliver(m)
-                except Exception as e: status,detail="failed","剪贴板写入失败："+type(e).__name__
-                print(f"接收：{status}",flush=True)
-                try: api(url,"/api/agent/ack",{"device_id":conf["device_id"],"message_id":m["id"],"status":status,"detail":detail},conf["token"])
-                except Exception: print("回执未送达；不自动重新粘贴。",flush=True)
-            time.sleep(.7)
-        except KeyboardInterrupt: break
-        except HTTPError as e:
-            if e.code==401: sys.exit("配对已失效，请运行 --reset 后重新配对。")
-            if not error_shown: print("服务器响应错误，等待重连",flush=True)
-            error_shown=True; time.sleep(3)
-        except (OSError,ValueError) as e:
-            if not error_shown: print("连接失败，等待重连",flush=True)
-            error_shown=True; time.sleep(3)
+            print(f"VoiceLink · {desktop.session} · {', '.join(desktop.modes)}\n连接 {url}；Ctrl+C 退出。",flush=True)
+            if desktop.auto:
+                print("请把光标放到要输入的窗口。接收端只粘贴文字，回车由你自己按。",flush=True)
+            receive(conf, desktop, cli_status)
+        except PairingExpired as exc:
+            raise RuntimeError("配对已失效，请运行 --reset 后重新配对。") from exc
+        finally:
+            desktop.close()
 if __name__=="__main__":
     try: main()
     except KeyboardInterrupt: pass

@@ -41,7 +41,7 @@ class WaylandKeyboard:
         token = "voicelink_" + secrets.token_hex(8)
         sender = self.connection.get_unique_name()[1:].replace(".", "_")
         expected_path = f"{ROOT}/request/{sender}/{token}"
-        loop = GLib.MainLoop()
+        loop = GLib.MainLoop.new(GLib.MainContext.get_thread_default(), False)
         response = None
 
         def on_response(_connection, _sender, _path, _interface, _signal, parameters):

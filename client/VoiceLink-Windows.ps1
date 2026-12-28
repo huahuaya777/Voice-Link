@@ -5,10 +5,12 @@ param(
     [string]$ConfigDirectory,
     [string]$LocalUrl,
     [hashtable]$Pairing,
+    [bool]$AutoPaste,
     [System.Collections.Concurrent.ConcurrentQueue[object]]$StatusQueue,
     [System.Threading.ManualResetEvent]$StopSignal
 )
 $ErrorActionPreference = 'Stop'
+$updatePaste = $PSBoundParameters.ContainsKey('AutoPaste')
 if ($LocalUrl -and $LocalUrl -notmatch '^http://127\.0\.0\.1:[0-9]+$') {throw 'Local server must use the loopback address.'}
 if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { throw 'Start this script using Start-Windows.cmd (STA required).' }
 Add-Type -AssemblyName System.Windows.Forms
@@ -87,15 +89,11 @@ function Read-Pairing {
     return @{server=$server; code=$code; name=$name; allow_paste=$allow}
 }
 
-function Save-Pairing([hashtable]$Values) {
-    $server = Validate-Server $Values.server
-    if (-not $Values.code) { throw 'Enter the pairing code shown on the phone.' }
-    $reg=Call-Api $server '/api/pair' @{code=$Values.code;name=$Values.name;platform='Windows'}
+function Write-ReceiverConfig($Data) {
     New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
     $temp = Join-Path $ConfigDir ('agent-' + [Guid]::NewGuid() + '.tmp')
     try {
-        @{server=$server;device_id=$reg.device_id;token=$reg.token;allow_paste=$Values.allow_paste} |
-            ConvertTo-Json | Set-Content -LiteralPath $temp -Encoding UTF8
+        $Data | ConvertTo-Json | Set-Content -LiteralPath $temp -Encoding UTF8
         if ([IO.File]::Exists($ConfigFile)) {
             [IO.File]::Replace($temp, $ConfigFile, [NullString]::Value)
         } else {
@@ -104,6 +102,13 @@ function Save-Pairing([hashtable]$Values) {
     } finally {
         [IO.File]::Delete($temp)
     }
+}
+
+function Save-Pairing([hashtable]$Values) {
+    $server = if ($LocalUrl) {Validate-Server $LocalUrl} else {Validate-Server $Values.server}
+    if (-not $Values.code) { throw 'Enter the pairing code shown on the phone.' }
+    $reg=Call-Api $server '/api/pair' @{code=$Values.code;name=$Values.name;platform='Windows'}
+    Write-ReceiverConfig @{server=$server;device_id=$reg.device_id;token=$reg.token;allow_paste=$Values.allow_paste}
 }
 
 function Publish-State([string]$State, [string]$Address = '', [bool]$AutoPaste = $false) {
@@ -203,6 +208,10 @@ try {
         }
     }
     $conf=Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8|ConvertFrom-Json
+    if ($updatePaste) {
+        $conf | Add-Member -NotePropertyName allow_paste -NotePropertyValue $AutoPaste -Force
+        Write-ReceiverConfig $conf
+    }
     $server = if ($LocalUrl) {Validate-Server $LocalUrl} else {Validate-Server $conf.server}
     $healthy = Receive-Text $conf $server
     if (-not $healthy -and $null -eq $StatusQueue) { exit 1 }
