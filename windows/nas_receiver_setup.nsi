@@ -7,11 +7,11 @@ Target amd64-unicode
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VoiceLinkNasReceiver"
 !define RECEIVER "$INSTDIR\VoiceLink-NAS-Receiver.exe"
 !define SHORTCUT "VoiceLink NAS 接收端.lnk"
+!define MUI_ICON "${STAGING}/voicelink.ico"
+!define MUI_UNICON "${STAGING}/voicelink.ico"
 
 Name "VoiceLink NAS 接收端"
 OutFile "${OUTPUT}"
-Icon "${STAGING}/voicelink.ico"
-UninstallIcon "${STAGING}/voicelink.ico"
 InstallDir "$LOCALAPPDATA\Programs\VoiceLink-NAS-Receiver"
 RequestExecutionLevel user
 ShowInstDetails nevershow

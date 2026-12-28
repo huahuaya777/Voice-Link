@@ -1,0 +1,86 @@
+name: Build Windows installers
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NSIS and Python Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes nsis python3-pil
+
+      - name: Build Windows Standalone and NAS Client installers
+        run: |
+          mkdir -p dist
+          python3 windows/build_nas_receiver.py dist/VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe
+          python3 windows/build_setup.py dist/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe --version 1.3.1
+
+      - name: Verify embedded PE icon is VoiceLink (not default NSIS)
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, struct
+          DEFAULT_NSIS_ICON_HASH = "d442adb9"
+          for name in (
+              "VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe",
+              "VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe",
+          ):
+              p = pathlib.Path("dist") / name
+              data = p.read_bytes()
+              pe_off = struct.unpack_from("<I", data, 0x3C)[0]
+              num_sec = struct.unpack_from("<H", data, pe_off + 6)[0]
+              opt_size = struct.unpack_from("<H", data, pe_off + 20)[0]
+              magic = struct.unpack_from("<H", data, pe_off + 24)[0]
+              dd_off = pe_off + 24 + (112 if magic == 0x20B else 96)
+              rsrc_rva, _ = struct.unpack_from("<II", data, dd_off + 2 * 8)
+              sec_off = pe_off + 24 + opt_size
+              sections = []
+              for i in range(num_sec):
+                  vsize, va, rsize, roff = struct.unpack_from("<IIII", data, sec_off + i * 40 + 8)
+                  sections.append((va, max(vsize, rsize), roff))
+              def rva_to_off(rva):
+                  for va, sz, roff in sections:
+                      if va <= rva < va + sz:
+                          return roff + (rva - va)
+              rsrc_base = rva_to_off(rsrc_rva)
+              def parse_dir(off):
+                  named, id_cnt = struct.unpack_from("<HH", data, off + 12)
+                  return [
+                      (
+                          struct.unpack_from("<I", data, off + 16 + i * 8)[0],
+                          bool(struct.unpack_from("<I", data, off + 20 + i * 8)[0] & 0x80000000),
+                          rsrc_base + (struct.unpack_from("<I", data, off + 20 + i * 8)[0] & 0x7FFFFFFF),
+                      )
+                      for i in range(named + id_cnt)
+                  ]
+              hashes = []
+              for tid, is_dir, toff in parse_dir(rsrc_base):
+                  if tid == 3 and is_dir:
+                      for iid, idir, ioff in parse_dir(toff):
+                          if idir:
+                              for lid, ldir, loff in parse_dir(ioff):
+                                  drva, dsz = struct.unpack_from("<II", data, loff)
+                                  blob = data[rva_to_off(drva):rva_to_off(drva) + dsz]
+                                  hashes.append((iid, dsz, hashlib.sha256(blob).hexdigest()[:8]))
+              print(name, hashes)
+              assert hashes, f"No RT_ICON found in {name}"
+              assert all(h != DEFAULT_NSIS_ICON_HASH for _, _, h in hashes), (
+                  f"Default NSIS icon still embedded in {name}!"
+              )
+          PY
+          sha256sum dist/*.exe
+
+      - name: Upload built Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers-1.3.1
+          path: dist/*.exe
+          retention-days: 7

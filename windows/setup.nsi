@@ -9,11 +9,11 @@ Target amd64-unicode
 !define PYTHONW "$INSTDIR\runtime\pythonw.exe"
 !define DESKTOP_SCRIPT "$INSTDIR\windows\desktop.py"
 !define APP_ICON "$INSTDIR\client\voicelink.ico"
+!define MUI_ICON "${STAGING}/client/voicelink.ico"
+!define MUI_UNICON "${STAGING}/client/voicelink.ico"
 
 Name "VoiceLink"
 OutFile "${OUTPUT}"
-Icon "${STAGING}/client/voicelink.ico"
-UninstallIcon "${STAGING}/client/voicelink.ico"
 InstallDir "$LOCALAPPDATA\Programs\VoiceLink"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma

@@ -37,9 +37,10 @@ def launcher(script, icon, minimized=False):
     return f"""[Desktop Entry]
 Type=Application
 Name=VoiceLink 接收端
-Comment=查看 NAS 地址并接收手机输入
+Comment=连接 NAS 服务并接收手机语音输入
 Exec={command}
 Icon={icon_value}
+StartupWMClass={APP_ID}
 Terminal=false
 Categories=Utility;
 """
@@ -70,13 +71,32 @@ def main():
     icon_source = SOURCE / "icon.svg"
     if not icon_source.exists():
         icon_source = SOURCE.parent / "server/web/icon.svg"
-    icon = data / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg"
+    icon_root = data / "icons/hicolor"
+    icon = icon_root / "scalable/apps" / f"{APP_ID}.svg"
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(icon_source, icon)
 
+    # Install PNG sizes so docks, desktop shortcuts, and app switchers always render the crisp icon.
+    png_icon = None
+    for size in (48, 128, 256):
+        candidate = SOURCE / f"icon-{size}.png"
+        if candidate.exists():
+            target = icon_root / f"{size}x{size}/apps" / f"{APP_ID}.png"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(candidate, target)
+            if size == 256:
+                png_icon = target
+    if shutil.which("gtk-update-icon-cache"):
+        subprocess.run(["gtk-update-icon-cache", "-f", "-t", str(icon_root)],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     script = folder / "start-ubuntu.sh"
-    entry = launcher(script, icon)
-    write_shortcut(data / "applications" / f"{APP_ID}.desktop", entry)
+    entry = launcher(script, png_icon or icon)
+    apps_dir = data / "applications"
+    write_shortcut(apps_dir / f"{APP_ID}.desktop", entry)
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", str(apps_dir)],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     xdg_user_dir = shutil.which("xdg-user-dir")
     if xdg_user_dir:
         desktop = Path(subprocess.check_output([xdg_user_dir, "DESKTOP"], text=True).strip())
@@ -93,7 +113,7 @@ def main():
             current = autostart.read_text(encoding="utf-8").splitlines()
             if "Hidden=true" in current or "X-GNOME-Autostart-enabled=false" in current:
                 enabled = "false"
-        content = launcher(script, icon, minimized=True) + f"X-GNOME-Autostart-enabled={enabled}\n"
+        content = launcher(script, png_icon or icon, minimized=True) + f"X-GNOME-Autostart-enabled={enabled}\n"
         if enabled == "false":
             content += "Hidden=true\n"
         write_shortcut(autostart, content)

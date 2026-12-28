@@ -42,7 +42,9 @@ class ReceiverApp(Adw.Application):
         return 0
 
     def build_window(self):
+        Gtk.Window.set_default_icon_name(APP_ID)
         self.window = Adw.ApplicationWindow(application=self, title="VoiceLink", default_width=440, resizable=False)
+        self.window.set_icon_name(APP_ID)
         header = Adw.HeaderBar(title_widget=Gtk.Label(label="VoiceLink 接收端"))
         minimize = Gtk.Button(icon_name="window-minimize-symbolic", tooltip_text="最小化，继续接收文字")
         minimize.connect("clicked", lambda *_: self.window.minimize())
