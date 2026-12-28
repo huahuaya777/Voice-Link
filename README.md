@@ -33,7 +33,7 @@ Voice Link 是一个自托管的跨设备语音输入工具。用手机浏览器
 
 Windows 和 Ubuntu 都支持「说完自动输入到电脑」。选中在线且允许自动粘贴的电脑后，手机文字稳定约 2 秒就会发出。在电脑上确认后按回车提交。
 
-- [Docker Hub 镜像标签](https://hub.docker.com/r/huahua777/voicelink/tags)可查看已发布的在线镜像。1.3.1 可使用下方离线镜像。
+- [Docker Hub 镜像标签](https://hub.docker.com/r/huahua777/voicelink/tags)已发布 `huahua777/voicelink:1.3.1` 与 `latest`（`linux/amd64`），摘要为 `sha256:120e58593378473aab87d7efe22dde95db11347a67326236abf5c0eddf709879`。
 - [下载离线镜像（linux/amd64）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar)。
 
 ## 1.3.0 新版输入界面
