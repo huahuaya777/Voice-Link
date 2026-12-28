@@ -10,6 +10,8 @@ import secrets
 
 ADMIN_ID = "admin"
 PASSWORD_ITERATIONS = 600_000
+MIN_NEW_PASSWORD_LENGTH = 6
+MAX_PASSWORD_LENGTH = 128
 MAX_ACCOUNTS = 50
 USERNAME_PATTERN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{2,31}")
 
@@ -34,7 +36,7 @@ def username_key(username):
 
 
 def password_bytes(password, minimum=1):
-    if isinstance(password, str) and minimum <= len(password) <= 128:
+    if isinstance(password, str) and minimum <= len(password) <= MAX_PASSWORD_LENGTH:
         try:
             return password.encode("utf-8")
         except UnicodeEncodeError:
@@ -112,9 +114,9 @@ class Accounts:
             raise APIError(400, "用户名需为 3–32 位字母、数字、点、下划线或连字符，并以字母或数字开头")
         if key in self.users or (key == ADMIN_ID and not admin):
             raise APIError(409, "该用户名不可用")
-        value = password_bytes(password, minimum=1 if legacy else 12)
+        value = password_bytes(password, minimum=1 if legacy else MIN_NEW_PASSWORD_LENGTH)
         if value is None:
-            raise APIError(400, "密码需要 12–128 个字符")
+            raise APIError(400, f"密码需要 {MIN_NEW_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} 个字符")
         if len(self.users) >= MAX_ACCOUNTS:
             raise APIError(409, "用户数量已达上限")
         user = {"id": ADMIN_ID if admin else secrets.token_hex(12), "username": key, "password": password_hash(value)}
@@ -145,8 +147,8 @@ class Accounts:
         return user
 
     def change_password(self, user, password):
-        value = password_bytes(password, minimum=12)
+        value = password_bytes(password, minimum=MIN_NEW_PASSWORD_LENGTH)
         if value is None:
-            raise APIError(400, "新密码需要 12–128 个字符")
+            raise APIError(400, f"新密码需要 {MIN_NEW_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} 个字符")
         key = user["username"]
         self.save({**self.users, key: {**user, "password": password_hash(value)}}, self.registration_open)

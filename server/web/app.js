@@ -86,7 +86,7 @@ function pasteMode(device){return device?.modes.find(mode=>mode==="normal"||mode
 function currentMode(device){
     const saved=preferences.modes[device?.id];
     if(device?.modes.includes(saved))return saved;
-    return (device?.platform==="Ubuntu"?pasteMode(device):null)||"clipboard";
+    return pasteMode(device)||"clipboard";
 }
 
 function selectDevice(id){
@@ -169,7 +169,7 @@ function update(){
     $("message").readOnly=sending;
     $("clear").disabled=sending||!$("message").value;
 
-    const available=device?.platform==="Ubuntu"&&device.online&&Boolean(pasteMode(device));
+    const available=device?.online&&Boolean(pasteMode(device));
     const target=available&&preferences.auto&&!autoPaused&&mode!=="clipboard"?device.id:"";
     if(autoTarget!==target){
         cancelAutoTimer();
@@ -180,14 +180,16 @@ function update(){
     let autoNote;
     if(autoTarget){
         autoNote="文字稳定约 2 秒后，自动粘贴到当前输入框。";
+    }else if(!device?.online){
+        autoNote="选中在线的电脑后可用。";
     }else if(!available){
-        autoNote="选中在线并启用了自动粘贴的 Ubuntu 后可用。";
+        autoNote="请先在电脑接收端允许自动粘贴。";
     }else if(autoPaused){
         autoNote="上次自动发送已暂停，确认电脑状态后可重新打开。";
     }else if(mode==="clipboard"){
         autoNote="打开开关可切到自动粘贴。";
     }else{
-        autoNote="打开后，文字稳定约 2 秒会自动发到所选 Ubuntu。";
+        autoNote="打开后，文字稳定约 2 秒会自动发到所选电脑。";
     }
     if($("auto-note").textContent!==autoNote)$("auto-note").textContent=autoNote;
 }
@@ -350,7 +352,7 @@ async function sendText(automatic){
             if(gen!==generation)return;
             const done=!["queued","claimed"].includes(receipt.status);
             pasted=receipt.status==="paste_requested";
-            const note=pasted&&automatic?"已请求自动粘贴，请在 Ubuntu 输入框确认文字后按回车。":stateLabels[receipt.status]||receipt.status;
+            const note=pasted&&automatic?"已请求自动粘贴，请在电脑输入框确认文字后按回车。":stateLabels[receipt.status]||receipt.status;
             const details=receipt.detail?" · "+receipt.detail:"";
             notice("status",note+details,["failed","expired"].includes(receipt.status));
             if(done){

@@ -115,12 +115,14 @@ class Integration(unittest.TestCase):
         self.relay.devices_file.write_text(json.dumps(old_devices))
         self.relay = self.server.relay = vl.Relay(self.tmp.name)
         code = self.relay.accounts.setup_path.read_text().strip()
-        password = "a-new-admin-password"
+        password = "s3tPwd"
         self.assertEqual(self.request("/api/auth/options")[1], {"setup_required":True,"legacy_login":True,"registration_open":False})
         self.assertEqual(self.request("/api/register", {"username":"outsider", "password":password})[0], 403)
         body = {"username":"owner", "password":password, "code":"invalid"}
         self.assertEqual(self.request("/api/setup", body)[0], 403)
         body["code"] = code
+        self.assertEqual(self.request("/api/setup", {**body, "password": password[:5]})[0], 400)
+        self.assertEqual(self.request("/api/setup", {**body, "password": "x" * 129})[0], 400)
         self.assertEqual(self.request("/api/setup", body, True)[1]["user"], {"username":"owner","admin":True})
         self.assertEqual(self.request("/api/setup", body)[0], 409)
         self.assertEqual(self.request("/api/devices", browser=True)[1]["devices"][0]["id"], "legacy")
@@ -137,7 +139,8 @@ class Integration(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(self.request("/api/admin/registration", {"enabled":True}, True)[0], 200)
         member = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        supplied = {"username":"member", "password":"a-test-password", "admin":True}
+        supplied = {"username":"member", "password":"n3wPwd", "admin":True}
+        self.assertEqual(self.request("/api/register", {**supplied, "password": supplied["password"][:5]})[0], 400)
         self.assertEqual(self.request("/api/register", supplied, member)[1]["user"], {"username":"member","admin":False})
         self.assertEqual(self.request("/api/devices", browser=member)[1]["devices"], [])
         for path in ("/api/admin/users", "/api/admin/users/add", "/api/admin/users/password", "/api/admin/registration"):
@@ -154,18 +157,23 @@ class Integration(unittest.TestCase):
         self.login()
         other_admin = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.assertEqual(self.request("/api/login", {"username":"admin","password":self.password}, other_admin)[0], 200)
-        admin_password = "changed-admin-password"
+        admin_password = "ch4nge"
         self.assertEqual(self.request("/api/account/password", {"current_password":"bad", "password":admin_password}, True)[0], 403)
-        self.assertEqual(self.request("/api/account/password", {"current_password":self.password, "password":admin_password}, True)[0], 200)
+        change = {"current_password": self.password, "password": admin_password}
+        self.assertEqual(self.request("/api/account/password", {**change, "password": admin_password[:5]}, True)[0], 400)
+        self.assertEqual(self.request("/api/account/password", change, True)[0], 200)
         self.assertEqual(self.request("/api/devices", browser=True)[0], 200)
         self.assertEqual(self.request("/api/devices", browser=other_admin)[0], 401)
         self.assertEqual(self.request("/api/login", {"username":"admin","password":self.password})[0], 401)
-        user = {"username":"member","password":"initial-member-pass"}
+        self.assertEqual(self.request("/api/login", {"username":"admin","password":admin_password})[0], 200)
+        user = {"username":"member","password":"1nit42"}
+        self.assertEqual(self.request("/api/admin/users/add", {**user, "password": user["password"][:5]}, True)[0], 400)
         self.assertEqual(self.request("/api/admin/users/add", user, True)[0], 200)
         member = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.assertEqual(self.request("/api/login", user, member)[0], 200)
         pairing_code = self.request("/api/pair-code", browser=member)[1]["code"]
-        password = "reset-member-password"
+        password = "r3set4"
+        self.assertEqual(self.request("/api/admin/users/password", {**user, "password": password[:5]}, True)[0], 400)
         self.assertEqual(self.request("/api/admin/users/password", {**user,"password":password}, True)[0], 200)
         self.assertEqual(self.request("/api/devices", browser=member)[0], 401)
         self.assertEqual(self.request("/api/pair", {"code":pairing_code,"name":"PC","platform":"Windows"})[0], 403)

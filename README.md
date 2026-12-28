@@ -4,7 +4,7 @@
 
 <h1 align="center">Voice Link</h1>
 <p align="center"><strong>用手机口述，把文字输入到选中的 Windows 或 Ubuntu 电脑。</strong></p>
-<p align="center">局域网自托管 · Ubuntu 自动输入 · 白色与黑色主题 · Docker Compose</p>
+<p align="center">局域网自托管 · Windows 和 Ubuntu 自动输入 · 白色与黑色主题 · Docker Compose</p>
 
 <p align="center">
   <a href="https://github.com/huahuaya777/Voice-Link/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/huahuaya777/Voice-Link?display_name=tag&style=flat-square&color=356857"></a>
@@ -16,7 +16,7 @@
   <a href="#130-新版输入界面">新版界面</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#电脑接收端">电脑接收端</a> ·
-  <a href="#ubuntu-自动输入">Ubuntu 自动输入</a> ·
+  <a href="#说完自动输入到电脑">说完自动输入</a> ·
   <a href="#常见问题">常见问题</a>
 </p>
 
@@ -28,6 +28,13 @@ Voice Link 是一个自托管的跨设备语音输入工具。用手机浏览器
 - **将手机上的中文输入送到桌面**。手机负责识别，电脑继续使用原来的应用和窗口。
 - **在多台电脑间选择目标**。设备列表显示在线状态，每次只投递到选中的一台。
 - **给不同用户使用**。管理员可以添加用户、重置用户密码和控制自主注册。每个用户管理自己配对的设备。
+
+## 1.3.1 NAS 服务
+
+Windows 和 Ubuntu 都支持「说完自动输入到电脑」。选中在线且允许自动粘贴的电脑后，手机文字稳定约 2 秒就会发出。在电脑上确认后按回车提交。
+
+- [Docker Hub 镜像标签](https://hub.docker.com/r/huahua777/voicelink/tags)可查看已发布的在线镜像。1.3.1 可使用下方离线镜像。
+- [下载离线镜像（linux/amd64）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar)。
 
 ## 1.3.0 新版输入界面
 
@@ -64,7 +71,7 @@ flowchart LR
 | Ubuntu Wayland | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`wl-clipboard`。自动粘贴需要 `python3-gi` 和支持键盘授权的桌面门户 |
 | Ubuntu X11 | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`xclip`。自动粘贴需要 `xdotool` |
 | Windows 10/11 | 剪贴板、普通窗口或终端自动粘贴 | Windows PowerShell 5.1。在普通桌面用户会话中启动 |
-| Ubuntu 免点发送 | 手机输入稳定约 2 秒后发送，并请求自动粘贴 | 手机选中在线 Ubuntu，并开启「说完自动输入到 Ubuntu」 |
+| 说完自动输入 | 手机输入稳定约 2 秒后发送，并请求自动粘贴 | 使用 1.3.1 或更新版服务，选中在线且允许自动粘贴的电脑 |
 | Docker 服务 | 网页、账号管理、设备配对和文本转发 | Docker Compose。Docker Hub 预构建镜像为 `linux/amd64` |
 
 | 网页输入方式 | 电脑端行为 |
@@ -93,7 +100,7 @@ docker compose up -d
 docker compose ps
 ```
 
-用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `{"ok": true, "version": "1.3.0"}`。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
+用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `ok: true` 和当前服务版本。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
 
 ### 2. 创建管理员
 
@@ -103,7 +110,7 @@ docker compose ps
 docker compose exec voicelink cat /data/setup-code
 ```
 
-手机访问 `http://<服务器局域网IP>:8788/`，选择「创建管理员」，填写初始化码、用户名和自选密码。用户名支持 3–32 位英文字母、数字、点、下划线或连字符，需要以英文字母或数字开头。新密码长度为 12–128 字符。
+手机访问 `http://<服务器局域网IP>:8788/`，选择「创建管理员」，填写初始化码、用户名和自选密码。用户名支持 3–32 位英文字母、数字、点、下划线或连字符，需要以英文字母或数字开头。新密码长度为 6–128 个字符。
 
 初始化码只用于创建首个管理员。也可以在首次部署前，用 `.env` 的 `VOICELINK_SETUP_CODE` 设置 16–128 字符的初始化码。请在本机保管初始化码和密码。
 
@@ -117,7 +124,7 @@ docker compose exec voicelink cat /data/setup-code
 
 ## 电脑接收端
 
-可以在 [GitHub Releases](https://github.com/huahuaya777/Voice-Link/releases/latest) 下载对应系统的接收端 ZIP，也可直接使用仓库 [client](client/) 目录。
+可以在 [v1.3.0 接收端发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.0) 下载对应系统的接收端 ZIP，也可直接使用仓库 [client](client/) 目录。
 
 ### Ubuntu
 
@@ -161,12 +168,12 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 
 已有 Windows 接收端 ZIP 的用户可继续双击 `Start-Windows.cmd`。首次运行时填写服务地址、配对码和设备名称。需要重新配对时，退出接收端后运行 `Reset-Windows.cmd`。
 
-## Ubuntu 自动输入
+## 说完自动输入到电脑
 
-1. 在 Ubuntu 用 `--direct-input` 启动接收端。Wayland 弹出系统授权时，允许使用键盘。
-2. 在 Ubuntu 把光标放进目标应用的输入框。
-3. 在手机网页选中显示在线的 Ubuntu。普通输入框直接点「普通窗口」，终端点「终端」。
-4. 确认「说完自动输入到 Ubuntu」开关已打开，然后点手机文本框并用手机输入法口述。
+1. 在 Windows 接收端允许自动粘贴。Ubuntu 可用 `--direct-input` 启动接收端，Wayland 弹出授权时允许使用键盘。
+2. 在电脑上把光标放进目标应用的输入框。
+3. 在手机网页选中这台在线电脑。普通输入框点「普通窗口」，终端点「终端」。
+4. 确认「说完自动输入到电脑」开关已打开，再用手机输入法口述。
 5. 文字稳定约 2 秒后，网页会发送并请求粘贴。看到文字出现在电脑后，再按回车提交。
 
 该模式根据文本是否继续变化判断发送时机。连续口述中较长的停顿可能提前发送一段文字。切换目标、切换输入方式或将网页切到后台都会取消等待中的自动发送。切换到剪贴板时会暂停自动输入，返回自动粘贴模式时会按已保存的开关设置恢复。
@@ -206,7 +213,9 @@ Terminal=false
 docker compose pull && docker compose up -d
 ```
 
-`1.3.0` 固定到该版本，`latest` 会随发布更新。Ubuntu 接收端已支持 1.2.0 的自动粘贴时，可以继续使用。原账号和设备配对会保留在原数据卷。
+Docker Hub 的版本标签固定到对应版本，`latest` 会随发布更新。支持自动粘贴的 Windows 和 Ubuntu 接收端可以继续使用。原账号与设备配对沿用现有数据卷。
+
+使用[离线镜像](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar)时，在 NAS 或 LXC 上执行 `docker load -i voicelink-1.3.1-linux-amd64.tar`，将原 Compose 的镜像设为 `huahua777/voicelink:1.3.1`，然后在原部署目录运行 `docker compose up -d --pull never`。
 
 ## 常见问题
 
