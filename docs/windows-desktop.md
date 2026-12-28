@@ -2,7 +2,7 @@
 
 Windows 安装版包含 VoiceLink 服务、运行时和 Windows 接收端。服务在当前 Windows 用户的会话中后台运行，手机和电脑连接同一可信局域网即可使用。希望服务在电脑关机后也可访问时，可把服务部署在常开的 NAS、LXC 或虚拟机上，使用 [Docker Compose](../README.md#docker-compose-部署)。
 
-- **下载预览版安装包**：[VoiceLink-Windows-Setup-Preview-2-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/windows-desktop-v1.3.1-preview.2/VoiceLink-Windows-Setup-Preview-2-x64.exe)（[发布说明](https://github.com/huahuaya777/Voice-Link/releases/tag/windows-desktop-v1.3.1-preview.2)，未签名预览版，内置 `1.3.1` 服务端）。
+- **下载安装包**：[VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe)（汇总在 [v1.3.1 Release](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1)，未签名预览版，内置 `1.3.1` 服务端、图形接收端与 VoiceLink 图标）。
 
 ## 第一次使用
 
