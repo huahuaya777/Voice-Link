@@ -1,0 +1,97 @@
+name: Publish VoiceLink NAS 1.3.1 to Docker Hub
+
+on: workflow_dispatch
+
+permissions: {}
+
+concurrency: voicelink-docker-hub-publish
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      IMAGE: docker.io/huahua777/voicelink
+      VERSION: 1.3.1
+      IMAGE_DIGEST: sha256:120e58593378473aab87d7efe22dde95db11347a67326236abf5c0eddf709879
+      PREVIOUS_LATEST_DIGEST: sha256:a9c398c3b1a5ee85be57890b01f4f09545d203739dde3a679d908cbdce0d5ff3
+
+    steps:
+      - name: Download and verify the released archive
+        run: |
+          archive="voicelink-${VERSION}-linux-amd64.tar"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/${archive}"
+          echo "36c913b8ca3c213fbf510fa0ed4d60f30ba144a5959f58076043bbd4ca3fb90e  $RUNNER_TEMP/$archive" | sha256sum --check
+
+      - name: Install Skopeo
+        run: |
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes skopeo
+          fi
+
+      - name: Push the versioned image and promote it to latest
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          : "${DOCKERHUB_TOKEN:?Set the DOCKERHUB_TOKEN repository secret}"
+          authfile="$RUNNER_TEMP/voicelink-registry-auth.json"
+          inspect_error="$RUNNER_TEMP/voicelink-registry-inspect-error.txt"
+          trap 'rm -f "$authfile" "$inspect_error"' EXIT
+          source_image="oci-archive:$RUNNER_TEMP/voicelink-${VERSION}-linux-amd64.tar:${VERSION}"
+
+          remote_digest() {
+            skopeo inspect --no-creds --raw "docker://$IMAGE:$1" |
+              sha256sum | cut -d ' ' -f 1 | sed 's/^/sha256:/'
+          }
+
+          current_latest="$(remote_digest latest)"
+          if [[ "$current_latest" != "$PREVIOUS_LATEST_DIGEST" && "$current_latest" != "$IMAGE_DIGEST" ]]; then
+            echo "Unexpected latest digest: $current_latest" >&2
+            exit 1
+          fi
+
+          if version_digest="$(remote_digest "$VERSION" 2>"$inspect_error")"; then
+            if [[ "$version_digest" != "$IMAGE_DIGEST" ]]; then
+              echo "Unexpected $VERSION digest: $version_digest" >&2
+              exit 1
+            fi
+          elif ! grep -qi 'manifest unknown' "$inspect_error"; then
+            cat "$inspect_error" >&2
+            exit 1
+          fi
+
+          if [[ "$current_latest" != "$IMAGE_DIGEST" || "$version_digest" != "$IMAGE_DIGEST" ]]; then
+            printf '%s' "$DOCKERHUB_TOKEN" | skopeo login --authfile "$authfile" \
+              --username huahua777 --password-stdin docker.io
+          fi
+          unset DOCKERHUB_TOKEN
+          if [[ "$version_digest" != "$IMAGE_DIGEST" ]]; then
+            skopeo copy --preserve-digests --authfile "$authfile" \
+              "$source_image" "docker://$IMAGE:$VERSION"
+            [[ "$(remote_digest "$VERSION")" == "$IMAGE_DIGEST" ]]
+          fi
+
+          if [[ "$(remote_digest latest)" != "$current_latest" ]]; then
+            echo 'The latest tag changed during publication.' >&2
+            exit 1
+          fi
+          if [[ "$current_latest" != "$IMAGE_DIGEST" ]]; then
+            skopeo copy --preserve-digests --authfile "$authfile" \
+              "docker://$IMAGE@$IMAGE_DIGEST" "docker://$IMAGE:latest"
+          fi
+          [[ "$(remote_digest latest)" == "$IMAGE_DIGEST" ]]
+
+      - name: Pull latest without credentials
+        run: |
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker pull --platform linux/amd64 "$IMAGE:latest"
+          docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:latest" |
+            sed 's@^docker.io/@@' |
+            grep -Fx "${IMAGE#docker.io/}@$IMAGE_DIGEST"
