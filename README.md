@@ -54,6 +54,7 @@ Voice Link 是一个自托管的跨设备语音输入工具。用手机浏览器
 - 开启「**发送后自动回车**」：手机端手动点击「发送并回车到 <设备名>」后，电脑端粘贴完成再自动延迟 80ms 按下 `Enter`（X11 和 Windows 会再次校验活动窗口焦点未变化）。
 - 两个开关也可同时关闭，仅手动发送文字到剪贴板或输入框。
 - 向后兼容：需要 `1.4.0` 或更新版服务端与接收端（且电脑端已允许自动粘贴）；旧版接收端不会收到自动回车指令。
+- Docker Hub 已发布 `huahua777/voicelink:1.4.0` 与 `latest`（`linux/amd64`），摘要为 `sha256:a940a17f260d10f3d7ab6bcaac8b1ed8fb64b0439423909aadab73e14bd71f10`。
 
 ## 1.3.1 服务更新
 
@@ -268,7 +269,7 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 docker compose pull && docker compose up -d
 ```
 
-`1.4.0` 固定到该版本，`latest` 已指向 `1.4.0`。按需自动回车需要 `1.4.0` 或更新版服务与接收端（且电脑端已允许自动粘贴）。原账号和设备配对会保留在原数据卷。
+`1.4.0` 固定到该版本，`latest` 已指向 `1.4.0`（`sha256:a940a17f260d10f3d7ab6bcaac8b1ed8fb64b0439423909aadab73e14bd71f10`）。按需自动回车需要 `1.4.0` 或更新版服务与接收端（且电脑端已允许自动粘贴）。原账号和设备配对会保留在原数据卷。
 
 使用 [GitHub 的 1.4.0 离线镜像](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/voicelink-1.4.0-linux-amd64.tar)时，在 NAS 或 LXC 上执行 `docker load -i voicelink-1.4.0-linux-amd64.tar`，将原 Compose 的镜像改为 `huahua777/voicelink:1.4.0`，然后在原部署目录运行 `docker compose up -d --pull never`。
 
