@@ -46,10 +46,14 @@ class Integration(unittest.TestCase):
         c,d=self.request("/api/pair",body);self.assertEqual(c,200)
         self.assertEqual(self.request("/api/pair",body)[0],403)
         return d
-    def poll(self,d,modes=None):
-        return self.request("/api/agent/poll",{"device_id":d["device_id"],"modes":modes or ["clipboard","normal","terminal"]},secret=d["token"])
-    def send(self,d,text,mode="clipboard"):
-        return self.request("/api/send",{"device_id":d["device_id"],"mode":mode,"text":text},True)
+    def poll(self,d,modes=None,auto_enter=None):
+        body={"device_id":d["device_id"],"modes":modes or ["clipboard","normal","terminal"]}
+        if auto_enter is not None: body["auto_enter"]=auto_enter
+        return self.request("/api/agent/poll",body,secret=d["token"])
+    def send(self,d,text,mode="clipboard",submit=None):
+        body={"device_id":d["device_id"],"mode":mode,"text":text}
+        if submit is not None: body["submit"]=submit
+        return self.request("/api/send",body,True)
     def test_three_devices_exact_routing_and_unicode(self):
         self.login();a=self.pair("Windows 1");b=self.pair("Windows 2");c=self.pair("Ubuntu","Ubuntu")
         for d in (a,b,c): self.assertEqual(self.poll(d)[0],200)
@@ -179,5 +183,34 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.request("/api/pair", {"code":pairing_code,"name":"PC","platform":"Windows"})[0], 403)
         self.assertEqual(self.request("/api/login", user)[0], 401)
         self.assertEqual(self.request("/api/login", {**user,"password":password})[0], 200)
+
+    def test_auto_enter_capability_and_submit_delivery(self):
+        self.login();legacy=self.pair("Legacy");modern=self.pair("Modern","Ubuntu")
+        self.poll(legacy)
+        self.assertFalse(self.request("/api/devices",browser=True)[1]["devices"][0]["auto_enter"])
+        self.assertEqual(self.send(legacy,"test","normal",submit=True)[0],400)
+        self.poll(modern,modes=["clipboard"],auto_enter=True)
+        devs={d["id"]:d for d in self.request("/api/devices",browser=True)[1]["devices"]}
+        self.assertFalse(devs[modern["device_id"]]["auto_enter"])
+        self.assertEqual(self.send(modern,"test","clipboard",submit=True)[0],400)
+        self.poll(modern,modes=["clipboard","normal","terminal"],auto_enter=True)
+        devs={d["id"]:d for d in self.request("/api/devices",browser=True)[1]["devices"]}
+        self.assertTrue(devs[modern["device_id"]]["auto_enter"])
+        self.assertEqual(self.send(modern,"test","normal",submit="yes")[0],400)
+        self.assertEqual(self.send(modern,"test","clipboard",submit=True)[0],400)
+        code,sent=self.send(modern,"运行\n检查","terminal",submit=True);self.assertEqual(code,200)
+        msg=self.poll(modern,modes=["clipboard","normal","terminal"],auto_enter=True)[1]["message"]
+        self.assertEqual(msg["text"],"运行 检查")
+        self.assertTrue(msg["submit"])
+        code,_=self.request("/api/agent/ack",{"device_id":modern["device_id"],"message_id":sent["message_id"],"status":"submit_requested"},secret=modern["token"])
+        self.assertEqual(code,200)
+        self.assertEqual(self.request("/api/status",{"message_id":sent["message_id"]},True)[1]["status"],"submit_requested")
+        code,sent2=self.send(modern,"降级测试","normal",submit=True);self.assertEqual(code,200)
+        self.assertIsNone(self.poll(modern,modes=["clipboard","normal","terminal"],auto_enter=False)[1]["message"])
+        st=self.request("/api/status",{"message_id":sent2["message_id"]},True)[1]
+        self.assertEqual(st["status"],"failed")
+        self.assertEqual(st["detail"],"客户端不支持自动回车")
+        code,sent3=self.send(legacy,"兼容测试","normal");self.assertEqual(code,200)
+        self.assertFalse(self.poll(legacy)[1]["message"]["submit"])
 
 if __name__=="__main__":unittest.main()

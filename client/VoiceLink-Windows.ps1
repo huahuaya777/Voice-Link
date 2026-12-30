@@ -51,6 +51,17 @@ public static class VoiceLinkKeys {
         }
         return n==(uint)keys.Length;
     }
+    public static bool Enter() {
+        foreach(int key in new int[]{0x10,0x11,0x12,0x5B,0x5C})
+            if((GetAsyncKeyState(key)&0x8000)!=0) return false;
+        Input[] keys = new Input[]{Key(0x0D,false),Key(0x0D,true)};
+        uint n=SendInput((uint)keys.Length,keys,Marshal.SizeOf(typeof(Input)));
+        if(n==1) {
+            Input[] release=new Input[]{Key(0x0D,true)};
+            SendInput((uint)release.Length,release,Marshal.SizeOf(typeof(Input)));
+        }
+        return n==(uint)keys.Length;
+    }
 }
 '@
 }
@@ -141,7 +152,7 @@ function Receive-Text($Conf, [string]$Server) {
     while ($null -eq $StopSignal -or -not $StopSignal.WaitOne(0)) {
         $delay = 700
         try {
-            $answer=Call-Api $Server '/api/agent/poll' @{device_id=$Conf.device_id;modes=$modes} $Conf.token
+            $answer=Call-Api $Server '/api/agent/poll' @{device_id=$Conf.device_id;modes=$modes;auto_enter=$automatic} $Conf.token
         } catch {
             if ($_.Exception.Response -and ([int]$_.Exception.Response.StatusCode -eq 401)) {
                 Publish-State 'revoked' $Server $automatic
@@ -169,6 +180,12 @@ function Receive-Text($Conf, [string]$Server) {
             if ($m.mode -ne 'clipboard') {
                 if ($focus -ne [IntPtr]::Zero -and $focus -eq [VoiceLinkKeys]::GetForegroundWindow() -and [VoiceLinkKeys]::Paste($m.mode -eq 'terminal')) {
                     $status='paste_requested'
+                    if ($m.submit -eq $true) {
+                        Start-Sleep -Milliseconds 80
+                        if ($focus -eq [VoiceLinkKeys]::GetForegroundWindow() -and [VoiceLinkKeys]::Enter()) {
+                            $status='submit_requested'
+                        } else {$detail='Enter unavailable; press Enter manually.'}
+                    }
                 } else {$detail='Paste unavailable; text is on clipboard. Paste manually.'}
             }
         } catch {$detail='Clipboard or input operation failed.'; $status='failed'}

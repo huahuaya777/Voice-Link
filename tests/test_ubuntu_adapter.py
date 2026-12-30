@@ -48,4 +48,40 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(desktop.modes,["clipboard"])
         keyboard.close.assert_called_once()
 
+    @patch.dict(agent.os.environ,{"DISPLAY":":0","XDG_SESSION_TYPE":"x11"},clear=True)
+    @patch.object(agent.shutil,"which",return_value="/usr/bin/test")
+    @patch.object(agent.subprocess,"run")
+    @patch.object(agent.subprocess,"check_output",return_value="100\n")
+    @patch.object(agent.time,"sleep")
+    def test_x11_submit_enter_and_focus_guard(self,sleep,focus,run,which):
+        desktop=agent.Desktop(True)
+        self.assertEqual(desktop.deliver({"mode":"terminal","text":"执行检查","submit":True})[0],"submit_requested")
+        self.assertEqual(run.call_args_list[1].args[0],["xdotool","key","ctrl+shift+v"])
+        self.assertEqual(run.call_args_list[2].args[0],["xdotool","key","Return"])
+        self.assertEqual(desktop.deliver({"mode":"clipboard","text":"剪贴板","submit":True})[0],"failed")
+        run.reset_mock()
+        focus.side_effect=["100","100","200"]
+        status,detail=desktop.deliver({"mode":"normal","text":"焦点变了","submit":True})
+        self.assertEqual(status,"paste_requested")
+        self.assertIn("回车",detail)
+        self.assertEqual(run.call_count,2)
+
+    @patch.dict(agent.os.environ,{"WAYLAND_DISPLAY":"wayland-0","XDG_SESSION_TYPE":"wayland"},clear=True)
+    @patch.object(agent.shutil,"which",return_value="/usr/bin/test")
+    @patch.object(agent.subprocess,"run")
+    @patch.object(agent.time,"sleep")
+    def test_wayland_submit_enter_and_revoked_permission(self,sleep,run,which):
+        keyboard=Mock()
+        with patch.object(agent.Desktop,"open_wayland_keyboard",return_value=keyboard):
+            desktop=agent.Desktop(False,direct_input=True)
+        self.assertEqual(desktop.deliver({"mode":"terminal","text":"直接回车","submit":True})[0],"submit_requested")
+        keyboard.paste.assert_called_once_with(terminal=True)
+        keyboard.enter.assert_called_once_with()
+        keyboard.enter.side_effect=RuntimeError("authorization revoked")
+        status,detail=desktop.deliver({"mode":"normal","text":"回车失败","submit":True})
+        self.assertEqual(status,"paste_requested")
+        self.assertIn("回车",detail)
+        self.assertEqual(desktop.modes,["clipboard"])
+        keyboard.close.assert_called_once()
+
 if __name__=="__main__":unittest.main()

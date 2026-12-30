@@ -108,8 +108,9 @@ class Desktop:
             return subprocess.check_output(["xdotool","getactivewindow"],text=True,stderr=subprocess.DEVNULL,timeout=2).strip()
 
     def deliver(self,message):
-        mode=message["mode"]; text=message["text"]
+        mode=message["mode"]; text=message["text"]; submit=bool(message.get("submit"))
         if mode not in self.modes: return "failed","客户端未启用此模式"
+        if submit and (mode=="clipboard" or not self.auto): return "failed","客户端未启用自动回车"
         focus=None
         if mode!="clipboard":
             try: focus=self.focused()
@@ -127,13 +128,31 @@ class Desktop:
             else:
                 keys=["29:1"]+(["42:1"] if mode=="terminal" else [])+["47:1","47:0"]+(["42:0"] if mode=="terminal" else [])+["29:0"]
                 subprocess.run(["ydotool","key",*keys],check=True,timeout=3)
-            return "paste_requested",""
         except Exception:
             if self.keyboard is not None:
                 self.close()
                 self.auto = False
                 self.modes = ["clipboard"]
             return "clipboard_ready","自动粘贴不可用，请手动粘贴"
+        if not submit:
+            return "paste_requested",""
+        time.sleep(0.08)
+        try:
+            if self.session=="x11":
+                if not focus or focus!=self.focused():
+                    return "paste_requested","焦点发生变化，请手动按回车"
+                subprocess.run(["xdotool","key","Return"],check=True,timeout=3)
+            elif self.keyboard is not None:
+                self.keyboard.enter()
+            else:
+                subprocess.run(["ydotool","key","28:1","28:0"],check=True,timeout=3)
+            return "submit_requested",""
+        except Exception:
+            if self.keyboard is not None:
+                self.close()
+                self.auto = False
+                self.modes = ["clipboard"]
+            return "paste_requested","自动回车不可用，请手动按回车"
 
 def receive(conf, desktop, notify, stopped=lambda: False, wait=time.sleep):
     url = validate_url(conf["server"])
@@ -141,7 +160,7 @@ def receive(conf, desktop, notify, stopped=lambda: False, wait=time.sleep):
     while not stopped():
         delay = .7
         try:
-            payload={"device_id":conf["device_id"],"modes":desktop.modes}
+            payload={"device_id":conf["device_id"],"modes":desktop.modes,"auto_enter":bool(desktop.auto)}
             answer=api(url,"/api/agent/poll",payload,conf["token"])
             if stopped():
                 return
@@ -190,7 +209,7 @@ def main():
         try:
             print(f"VoiceLink · {desktop.session} · {', '.join(desktop.modes)}\n连接 {url}；Ctrl+C 退出。",flush=True)
             if desktop.auto:
-                print("请把光标放到要输入的窗口。接收端只粘贴文字，回车由你自己按。",flush=True)
+                print("请把光标放到要输入的窗口。只有手机开启「发送后自动回车」并手动点发送时才会按回车。",flush=True)
             receive(conf, desktop, cli_status)
         except PairingExpired as exc:
             raise RuntimeError("配对已失效，请运行 --reset 后重新配对。") from exc

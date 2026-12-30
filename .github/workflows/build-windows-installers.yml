@@ -18,18 +18,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes nsis python3-pil
 
-      - name: Check PowerShell GUI syntax
+      - name: Check PowerShell receiver syntax
         if: runner.os == 'Linux'
         run: |
           if command -v pwsh >/dev/null; then
-            pwsh -NoLogo -NoProfile -Command '$errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile("client/VoiceLink-Windows-GUI.ps1", [ref]$null, [ref]$errors); if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_.ToString() }; exit 1 }; Write-Host "PowerShell syntax OK"'
+            pwsh -NoLogo -NoProfile -Command '
+              foreach ($f in @("client/VoiceLink-Windows.ps1", "client/VoiceLink-Windows-GUI.ps1")) {
+                $errors = $null
+                [void][System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$errors)
+                if ($errors.Count -gt 0) {
+                  $errors | ForEach-Object { Write-Error "$f`: $($_.ToString())" }
+                  exit 1
+                }
+                Write-Host "PowerShell syntax OK: $f"
+              }
+            '
+          else
+            echo "pwsh not preinstalled; skipping syntax check"
           fi
 
       - name: Build Windows Standalone and NAS Client installers
         run: |
           mkdir -p dist
-          python3 windows/build_nas_receiver.py dist/VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe
-          python3 windows/build_setup.py dist/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe --version 1.3.1
+          python3 windows/build_nas_receiver.py dist/VoiceLink-1.4.0-NAS-Client-Windows-Setup-x64.exe
+          python3 windows/build_setup.py dist/VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe --version 1.4.0
 
       - name: Verify embedded PE icon is VoiceLink (not default NSIS)
         run: |
@@ -37,8 +49,8 @@ jobs:
           import hashlib, pathlib, struct
           DEFAULT_NSIS_ICON_HASH = "d442adb9"
           for name in (
-              "VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe",
-              "VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe",
+              "VoiceLink-1.4.0-NAS-Client-Windows-Setup-x64.exe",
+              "VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe",
           ):
               p = pathlib.Path("dist") / name
               data = p.read_bytes()
@@ -83,11 +95,11 @@ jobs:
                   f"Default NSIS icon still embedded in {name}!"
               )
           PY
-          sha256sum dist/*.exe
+          sha256sum dist/*.exe | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload built Windows installers
         uses: actions/upload-artifact@v4
         with:
-          name: windows-installers-1.3.1
+          name: windows-installers-1.4.0
           path: dist/*.exe
           retention-days: 7

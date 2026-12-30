@@ -2,14 +2,14 @@
 
 Windows 安装版包含 VoiceLink 服务、运行时和 Windows 接收端。服务在当前 Windows 用户的会话中后台运行，手机和电脑连接同一可信局域网即可使用。希望服务在电脑关机后也可访问时，可把服务部署在常开的 NAS、LXC 或虚拟机上，使用 [Docker Compose](../README.md#docker-compose-部署)。
 
-- **下载安装包**：[VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe)（汇总在 [v1.3.1 Release](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1)，未签名预览版，内置 `1.3.1` 服务端、图形接收端与 VoiceLink 图标）。
+- **下载安装包**：[VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe)（汇总在 [v1.4.0 Release](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.4.0)，未签名预览版，内置 `1.4.0` 服务端、图形接收端与 VoiceLink 图标，支持按需自动回车）。
 
 ## 第一次使用
 
 1. 在 Windows 10/11 x64 电脑双击安装包。安装时可以选择登录 Windows 后自动启动，默认选中。
 2. 安装后浏览器打开 **VoiceLink 连接面板**，显示手机要打开的 `http://电脑局域网IP:端口/` 和一次性初始化码。手机与电脑连接同一可信局域网。Windows 防火墙如弹出提示，只允许此应用通过专用网络。
 3. 打开输入页，按连接面板提供的初始化码创建管理员。电脑和手机用同一账号。
-4. 在 Windows 开始菜单打开 **VoiceLink 接收端**。首次使用时，在输入页点「添加设备」，把一次性配对码填到接收端。勾选「允许手机自动粘贴」后，手机选中电脑并开启「说完自动输入到电脑」，可在当前输入框收到口述文字。
+4. 在 Windows 开始菜单打开 **VoiceLink 接收端**。首次使用时，在输入页点「添加设备」，把一次性配对码填到接收端。勾选「允许手机自动粘贴」后，可在手机端按需选择「说完自动输入到电脑」（停顿自动粘贴不回车）或「发送后自动回车」（点发送粘贴后自动按回车）。
 
 升级时直接运行新版安装包。现有账号和设备配对继续保存在 `%LOCALAPPDATA%\VoiceLink\Desktop`。已经配对的接收端也可以在图形窗口修改「允许手机自动粘贴」。
 

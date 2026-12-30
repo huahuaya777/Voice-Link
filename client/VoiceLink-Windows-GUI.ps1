@@ -273,7 +273,7 @@ $timer.Add_Tick({
                 Show-Status '正在连接…' ''
             }
             'online' {
-                $detail = if ($entry.auto) {'自动输入已启用。最小化后仍可接收。'} else {'剪贴板已启用。最小化后仍可接收。'}
+                $detail = if ($entry.auto) {'自动输入已启用（支持自动粘贴与按需自动回车）。最小化后仍可接收。'} else {'剪贴板已启用。最小化后仍可接收。'}
                 Show-Status '已连接' $detail $online
                 $pasteSetting.Enabled = $null -eq $script:pendingAutoPaste
             }

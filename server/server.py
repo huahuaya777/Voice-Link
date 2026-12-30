@@ -21,7 +21,7 @@ MAX_TEXT = 20000
 ONLINE_SECONDS = 7
 MESSAGE_SECONDS = 20
 SESSION_SECONDS = 7 * 86400
-VERSION = "1.3.1"
+VERSION = "1.4.0"
 PUBLIC_AUTH_PATHS = ("/api/login", "/api/setup", "/api/register")
 
 def token():
@@ -66,7 +66,8 @@ class Relay:
     def public_devices(self, now, owner):
         return [{"id":i, "name":d["name"], "platform":d["platform"],
                  "online":now-self.seen.get(i,0) < ONLINE_SECONDS,
-                 "modes":d.get("modes",["clipboard"])}
+                 "modes":d.get("modes",["clipboard"]),
+                 "auto_enter":bool(d.get("auto_enter",False))}
                 for i,d in self.devices.items() if d.get("owner", ADMIN_ID) == owner]
 
     def owned_device(self, device_id, owner):
@@ -165,7 +166,7 @@ class Relay:
                     raise APIError(409,"设备数量已达上限")
                 owner, _ = self.codes[code]
                 i,secret=secrets.token_hex(12),token()
-                self.devices[i]={"name":name,"platform":platform,"token_hash":digest(secret),"modes":["clipboard"],"owner":owner}
+                self.devices[i]={"name":name,"platform":platform,"token_hash":digest(secret),"modes":["clipboard"],"auto_enter":False,"owner":owner}
                 self.save_devices()
                 del self.codes[code]
                 return {"device_id":i,"token":secret},None
@@ -176,23 +177,27 @@ class Relay:
                     modes=body.get("modes",["clipboard"])
                     if not isinstance(modes,list): modes=["clipboard"]
                     new_modes=["clipboard"]+[m for m in ("normal","terminal") if m in modes]
-                    if new_modes != d.get("modes"):
+                    auto_enter=(body.get("auto_enter") is True) and len(new_modes)>1
+                    if new_modes != d.get("modes") or auto_enter != bool(d.get("auto_enter",False)):
                         d["modes"]=new_modes
+                        d["auto_enter"]=auto_enter
                         self.save_devices()
                     mid=self.pending.get(i)
                     m=self.messages.get(mid)
                     if m and m["status"]=="queued":
                         if m["mode"] not in new_modes:
                             m["status"]="failed"; m["detail"]="客户端不支持此模式"; m.pop("text",None); self.pending.pop(i,None)
+                        elif m.get("submit") and not auto_enter:
+                            m["status"]="failed"; m["detail"]="客户端不支持自动回车"; m.pop("text",None); self.pending.pop(i,None)
                         else:
                             m["status"]="claimed"
-                            return {"message":{"id":mid,"text":m.pop("text"),"mode":m["mode"]}},None
+                            return {"message":{"id":mid,"text":m.pop("text"),"mode":m["mode"],"submit":bool(m.get("submit"))}},None
                     return {"message":None},None
                 mid=body.get("message_id")
                 m=self.messages.get(mid) if isinstance(mid,str) else None
                 if not m or m["device"]!=i or m["status"]!="claimed":
                     raise APIError(409,"任务已过期或不存在")
-                allowed=("clipboard_ready","paste_requested","failed")
+                allowed=("clipboard_ready","paste_requested","submit_requested","failed")
                 status=body.get("status")
                 if status not in allowed:
                     raise APIError(400,"无效的回执")
@@ -236,9 +241,14 @@ class Relay:
                 return {"ok":True},None
             if path=="/api/send":
                 i,mode,txt=body.get("device_id"),body.get("mode"),body.get("text")
+                submit=body.get("submit",False)
                 device = self.owned_device(i, owner)
+                if not isinstance(submit,bool): raise APIError(400,"无效的回车设置")
                 if now-self.seen.get(i,0)>=ONLINE_SECONDS: raise APIError(409,"电脑离线，请先启动接收端")
                 if mode not in device.get("modes",[]): raise APIError(400,"电脑未启用此输入模式")
+                if submit:
+                    if mode=="clipboard": raise APIError(400,"剪贴板模式不支持自动回车")
+                    if not device.get("auto_enter",False): raise APIError(400,"请先更新电脑接收端并允许自动粘贴")
                 if not isinstance(txt,str) or not txt.strip() or len(txt)>MAX_TEXT:
                     raise APIError(400,"请输入 1–20000 个字符")
                 if any((ord(c)<32 and c not in "\n\r\t") or 127<=ord(c)<=159 for c in txt):
@@ -246,10 +256,10 @@ class Relay:
                 if i in self.pending: raise APIError(409,"电脑正在处理上一条文字")
                 if len(self.messages)>=200: raise APIError(429,"发送过于频繁，请稍后重试")
                 if mode!="clipboard":
-                    # Never emulate Enter or deliver newline/control characters in automatic paste.
+                    # Replace newline/control characters in automatic paste; Enter is only sent when submit=True.
                     txt=txt.replace("\r\n"," ").replace("\r"," ").replace("\n"," ").replace("\t"," ").replace("\u2028"," ").replace("\u2029"," ")
                 mid=secrets.token_hex(16)
-                self.messages[mid]={"device":i,"owner":owner,"mode":mode,"text":txt,"status":"queued","created":now,"expires":now+MESSAGE_SECONDS}
+                self.messages[mid]={"device":i,"owner":owner,"mode":mode,"text":txt,"submit":submit,"status":"queued","created":now,"expires":now+MESSAGE_SECONDS}
                 self.pending[i]=mid
                 return {"message_id":mid,"status":"queued"},None
             if path=="/api/status":

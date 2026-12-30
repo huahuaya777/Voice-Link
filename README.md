@@ -8,13 +8,14 @@
 
 <p align="center">
   <a href="https://github.com/huahuaya777/Voice-Link/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/huahuaya777/Voice-Link?display_name=tag&style=flat-square&color=356857"></a>
-  <a href="https://hub.docker.com/r/huahua777/voicelink/tags"><img alt="Docker Hub 镜像" src="https://img.shields.io/badge/Docker_Hub-1.3.1%20%7C%20linux%2Famd64-2463A0?style=flat-square&logo=docker&logoColor=white"></a>
-  <a href="https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1"><img alt="Windows 自部署" src="https://img.shields.io/badge/Windows_%E8%87%AA%E9%83%A8%E7%BD%B2-v1.3.1-2D6A4F?style=flat-square"></a>
+  <a href="https://hub.docker.com/r/huahua777/voicelink/tags"><img alt="Docker Hub 镜像" src="https://img.shields.io/badge/Docker_Hub-1.4.0%20%7C%20linux%2Famd64-2463A0?style=flat-square&logo=docker&logoColor=white"></a>
+  <a href="https://github.com/huahuaya777/Voice-Link/releases/tag/v1.4.0"><img alt="Windows 自部署" src="https://img.shields.io/badge/Windows_%E8%87%AA%E9%83%A8%E7%BD%B2-v1.4.0-2D6A4F?style=flat-square"></a>
   <a href="#平台与输入方式"><img alt="Ubuntu 和 Windows" src="https://img.shields.io/badge/接收端-Ubuntu%20%7C%20Windows-495D55?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="#下载入口总览v131">下载表格</a> ·
+  <a href="#下载入口总览v140">下载表格</a> ·
+  <a href="#140-发送后自动回车">自动回车</a> ·
   <a href="#130-新版输入界面">新版界面</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#电脑接收端">电脑接收端</a> ·
@@ -31,19 +32,28 @@ Voice Link 是一个自托管的跨设备语音输入工具。用手机浏览器
 - **在多台电脑间选择目标**。设备列表显示在线状态，每次只投递到选中的一台。
 - **给不同用户使用**。管理员可以添加用户、重置用户密码和控制自主注册。每个用户管理自己配对的设备。
 
-## 下载入口总览（v1.3.1）
+## 下载入口总览（v1.4.0）
 
-所有当前版本的安装包与镜像已统一汇总在 **[v1.3.1 Release（Latest）](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1)**，点击表格中的文件名即可直接下载：
+所有当前版本的安装包与镜像已统一汇总在 **[v1.4.0 Release（Latest）](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.4.0)**，点击表格中的文件名即可直接下载：
 
 | 部署方式 | 软件 / 镜像 | 适用系统 | 用途说明 | 点击下载 |
 | --- | --- | --- | --- | --- |
-| **1. NAS 部署** | **Docker 在线镜像** | `linux/amd64`（NAS / PVE LXC） | 电脑关机也能保持服务在线，多台电脑共用 | [Docker Hub 标签页](https://hub.docker.com/r/huahua777/voicelink/tags)（`:1.3.1` / `:latest`） |
-| **1. NAS 部署** | **Docker 离线镜像** | `linux/amd64`（NAS / PVE LXC） | 无法直连 Docker Hub 时用 `docker load` 导入 | [voicelink-1.3.1-linux-amd64.tar](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar) |
-| **1. NAS 部署** | **Windows 桌面接收端** | Windows 10/11 x64 | 连接已有 NAS 服务；含 VoiceLink 图标、自动粘贴开关（未签名预览） | [VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe) |
-| **1. NAS 部署** | **Ubuntu 桌面接收端** | Ubuntu（Wayland / X11） | 连接已有 NAS 服务；原生 GTK4 窗口、SVG+PNG 全套图标、登录自启 | [VoiceLink-1.3.1-NAS-Client-Ubuntu-Desktop.zip](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-NAS-Client-Ubuntu-Desktop.zip) |
-| **2. Windows 自部署** | **Windows 一体安装包** | Windows 10/11 x64 | **免 NAS / 免 Docker**，内置 `1.3.1` 服务端 + 接收端 + 图标（未签名预览） | [VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe) |
+| **1. NAS 部署** | **Docker 在线镜像** | `linux/amd64`（NAS / PVE LXC） | 电脑关机也能保持服务在线，多台电脑共用 | [Docker Hub 标签页](https://hub.docker.com/r/huahua777/voicelink/tags)（`:1.4.0` / `:latest`） |
+| **1. NAS 部署** | **Docker 离线镜像** | `linux/amd64`（NAS / PVE LXC） | 无法直连 Docker Hub 时用 `docker load` 导入 | [voicelink-1.4.0-linux-amd64.tar](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/voicelink-1.4.0-linux-amd64.tar) |
+| **1. NAS 部署** | **Windows 桌面接收端** | Windows 10/11 x64 | 连接已有 NAS 服务；支持托盘、自动粘贴与按需自动回车（未签名预览） | [VoiceLink-1.4.0-NAS-Client-Windows-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-NAS-Client-Windows-Setup-x64.exe) |
+| **1. NAS 部署** | **Ubuntu 桌面接收端** | Ubuntu（Wayland / X11） | 连接已有 NAS 服务；原生 GTK4 窗口、全套图标、自动粘贴与按需自动回车 | [VoiceLink-1.4.0-NAS-Client-Ubuntu-Desktop.zip](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-NAS-Client-Ubuntu-Desktop.zip) |
+| **2. Windows 自部署** | **Windows 一体安装包** | Windows 10/11 x64 | **免 NAS / 免 Docker**，内置 `1.4.0` 服务端 + 接收端（未签名预览） | [VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe) |
 
 > **如何二选一？** 有 NAS、PVE LXC 或常开服务器选 **1. NAS 部署**（服务端 + 对应系统桌面接收端）；只有一台 Windows 电脑不想折腾 Docker，直接下 **2. Windows 自部署** 的单个安装包即可。
+
+## 1.4.0 发送后自动回车
+
+手机端新增「**发送后自动回车**」开关（默认关闭），与原有「**说完自动输入到电脑**」**互斥**：
+
+- 开启「**说完自动输入到电脑**」：文字稳定约 2 秒后自动发送并粘贴到当前输入框，**不自动回车**。
+- 开启「**发送后自动回车**」：手机端手动点击「发送并回车到 <设备名>」后，电脑端粘贴完成再自动延迟 80ms 按下 `Enter`（X11 和 Windows 会再次校验活动窗口焦点未变化）。
+- 两个开关也可同时关闭，仅手动发送文字到剪贴板或输入框。
+- 向后兼容：需要 `1.4.0` 或更新版服务端与接收端（且电脑端已允许自动粘贴）；旧版接收端不会收到自动回车指令。
 
 ## 1.3.1 服务更新
 
@@ -88,7 +98,8 @@ flowchart LR
 | Ubuntu Wayland | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`wl-clipboard`。自动粘贴需要 `python3-gi` 和支持键盘授权的桌面门户 |
 | Ubuntu X11 | 剪贴板、普通窗口或终端自动粘贴 | Python 3、`xclip`。自动粘贴需要 `xdotool` |
 | Windows 10/11 | 剪贴板、普通窗口或终端自动粘贴 | Windows PowerShell 5.1。在普通桌面用户会话中启动 |
-| 说完自动输入 | 手机输入稳定约 2 秒后发送，并请求自动粘贴 | 使用 1.3.1 或更新版服务，选中在线且允许自动粘贴的电脑 |
+| 说完自动输入 | 手机输入稳定约 2 秒后发送并粘贴，不自动回车 | 使用 1.3.1 或更新版服务，选中在线且允许自动粘贴的电脑 |
+| 发送后自动回车 | 手动点发送粘贴后延迟 80ms 自动按 `Enter`（与说完自动输入互斥） | 使用 1.4.0 或更新版服务与接收端，且电脑端已允许自动粘贴 |
 | Docker 服务 | 网页、账号管理、设备配对和文本转发 | Docker Compose。Docker Hub 预构建镜像为 `linux/amd64` |
 
 | 网页输入方式 | 电脑端行为 |
@@ -102,13 +113,13 @@ flowchart LR
 | 部署方式 | 适用场景 | 如何开始 |
 | --- | --- | --- |
 | **1. NAS 部署（Docker Compose）** | 希望在 NAS、LXC、虚拟机或常开的服务器上持续运行 | 按下面的步骤部署服务，再在电脑上安装接收端。 |
-| **2. Windows 自部署（预览）** | 直接用自己的 Windows 10/11 电脑接收文字，服务也在这台电脑运行 | 下载并双击 [VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe)，打开连接面板，按提示用手机访问局域网地址。见 [Windows 安装指南](docs/windows-desktop.md)。 |
+| **2. Windows 自部署（预览）** | 直接用自己的 Windows 10/11 电脑接收文字，服务也在这台电脑运行 | 下载并双击 [VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe)，打开连接面板，按提示用手机访问局域网地址。见 [Windows 安装指南](docs/windows-desktop.md)。 |
 
 ### Windows 自部署（预览版）
 
 不想折腾 Docker 或没有 NAS 时，在一台 Windows 10/11 x64 电脑上直接安装即可使用：
 
-1. 下载 [VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe)（内置 `1.3.1` 服务、图形接收端与 VoiceLink 图标，目前为未签名预览版）。
+1. 下载 [VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe)（内置 `1.4.0` 服务、图形接收端与 VoiceLink 图标，目前为未签名预览版）。
 2. 双击安装，完成后浏览器会自动打开 **VoiceLink 连接面板**，显示手机要打开的 `http://电脑局域网IP:端口/` 和一次性初始化码。
 3. 手机与电脑在同一局域网下打开该地址，创建管理员账号。
 4. 从开始菜单打开 **VoiceLink 接收端**，填入「添加设备」生成的一次性配对码，并勾选「允许手机自动粘贴」。
@@ -135,7 +146,7 @@ docker compose up -d
 docker compose ps
 ```
 
-用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `{"ok": true, "version": "1.3.1"}`。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
+用浏览器打开 `http://<服务器局域网IP>:8788/health`，成功时返回 `{"ok": true, "version": "1.4.0"}`。手机和电脑需要能访问这个地址。初次验证可先用电脑浏览器访问，再在同一可信局域网内用手机打开。
 
 #### 2. 创建管理员
 
@@ -159,15 +170,15 @@ docker compose exec voicelink cat /data/setup-code
 
 ## 电脑接收端
 
-- 全部最新桌面端安装包已统一放在 **[v1.3.1 Release](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1)**：
-  - Windows 自部署（内置服务 + 接收端）：[VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-Windows-Standalone-Setup-x64.exe)
-  - Windows NAS 桌面接收端（连接已有 NAS）：[VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe)
-  - Ubuntu NAS 桌面接收端（连接已有 NAS）：[VoiceLink-1.3.1-NAS-Client-Ubuntu-Desktop.zip](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-NAS-Client-Ubuntu-Desktop.zip)
+- 全部最新桌面端安装包已统一放在 **[v1.4.0 Release](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.4.0)**：
+  - Windows 自部署（内置服务 + 接收端）：[VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-Windows-Standalone-Setup-x64.exe)
+  - Windows NAS 桌面接收端（连接已有 NAS）：[VoiceLink-1.4.0-NAS-Client-Windows-Setup-x64.exe](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-NAS-Client-Windows-Setup-x64.exe)
+  - Ubuntu NAS 桌面接收端（连接已有 NAS）：[VoiceLink-1.4.0-NAS-Client-Ubuntu-Desktop.zip](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-NAS-Client-Ubuntu-Desktop.zip)
 - 早期终端版接收端 ZIP：[v1.3.0 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.0)，也可直接使用仓库 [client](client/) 目录。
 
 ### Ubuntu
 
-[下载 Ubuntu 桌面接收端（含全套 VoiceLink 图标）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-NAS-Client-Ubuntu-Desktop.zip) · [查看 v1.3.1 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1)
+[下载 Ubuntu 桌面接收端（含全套 VoiceLink 图标）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-NAS-Client-Ubuntu-Desktop.zip) · [查看 v1.4.0 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.4.0)
 
 图形接收端从桌面或应用菜单打开「VoiceLink 接收端」。窗口显示 NAS 地址和连接状态，最小化后继续接收文字。已有配对会自动恢复。首次配对时，在手机网页点击「添加设备」，将一次性配对码填到接收端。
 
@@ -208,7 +219,7 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 
 ### Windows
 
-[下载 Windows NAS 桌面接收端（Windows 10/11 x64，含 VoiceLink 图标）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/VoiceLink-1.3.1-NAS-Client-Windows-Setup-x64.exe) · [查看 v1.3.1 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.3.1)
+[下载 Windows NAS 桌面接收端（Windows 10/11 x64，含 VoiceLink 图标）](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/VoiceLink-1.4.0-NAS-Client-Windows-Setup-x64.exe) · [查看 v1.4.0 发布页](https://github.com/huahuaya777/Voice-Link/releases/tag/v1.4.0)
 
 用于 NAS 或 Docker Compose 部署时，安装 **VoiceLink NAS 接收端**，再双击桌面图标。窗口会显示 NAS 服务地址和连接状态，**点关闭（×）或最小化会缩小到系统托盘**并在后台继续接收文字；双击/左键托盘图标恢复窗口，**右击托盘图标可完全退出**。已有 Windows 配对会自动恢复。首次使用时，在手机网页点「添加设备」，将配对码和 NAS 地址填入窗口。安装时可勾选登录 Windows 后最小化启动到托盘。
 
@@ -257,9 +268,9 @@ Wayland 会通过桌面系统请求键盘授权。授权成功后，手机网页
 docker compose pull && docker compose up -d
 ```
 
-`1.3.1` 固定到该版本，`latest` 已指向 `1.3.1`（`sha256:120e58593378473aab87d7efe22dde95db11347a67326236abf5c0eddf709879`）。Windows 免点发送需要 1.3.1 或更新版服务。Ubuntu 接收端已支持 1.2.0 的自动粘贴时，可以继续使用。原账号和设备配对会保留在原数据卷。
+`1.4.0` 固定到该版本，`latest` 已指向 `1.4.0`。按需自动回车需要 `1.4.0` 或更新版服务与接收端（且电脑端已允许自动粘贴）。原账号和设备配对会保留在原数据卷。
 
-使用 [GitHub 的 1.3.1 离线镜像](https://github.com/huahuaya777/Voice-Link/releases/download/v1.3.1/voicelink-1.3.1-linux-amd64.tar)时，在 NAS 或 LXC 上执行 `docker load -i voicelink-1.3.1-linux-amd64.tar`，将原 Compose 的镜像改为 `huahua777/voicelink:1.3.1`，然后在原部署目录运行 `docker compose up -d --pull never`。
+使用 [GitHub 的 1.4.0 离线镜像](https://github.com/huahuaya777/Voice-Link/releases/download/v1.4.0/voicelink-1.4.0-linux-amd64.tar)时，在 NAS 或 LXC 上执行 `docker load -i voicelink-1.4.0-linux-amd64.tar`，将原 Compose 的镜像改为 `huahua777/voicelink:1.4.0`，然后在原部署目录运行 `docker compose up -d --pull never`。
 
 Windows 自部署版升级时，直接运行新版安装包即可覆盖升级，现有账号和设备配对保留在 `%LOCALAPPDATA%\VoiceLink\Desktop`。
 

@@ -243,16 +243,20 @@ textarea::placeholder { color: var(--muted); opacity: 1; }
 .mode-choice input:disabled + span { opacity: .52; }
 .hint { margin: 6px 0 0; color: var(--muted); font-size: .79rem; line-height: 1.45; }
 
+.auto-controls {
+    margin-top: 14px;
+    border-radius: 12px;
+    background: var(--well);
+    overflow: hidden;
+}
 .auto-control {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0 10px;
-    margin-top: 14px;
     padding: 10px 12px;
-    border-radius: 12px;
-    background: var(--well);
 }
+.auto-control + .auto-control { border-top: 1px solid var(--line); }
 .auto-control .auto-label { margin: 0; color: var(--ink); font-size: .9rem; cursor: pointer; }
 .auto-control .hint { grid-column: 1 / -1; margin-top: 3px; }
 .glass-switch {

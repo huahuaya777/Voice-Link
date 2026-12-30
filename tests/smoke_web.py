@@ -82,15 +82,23 @@ with tempfile.TemporaryDirectory() as tmp:
             code=page.locator("#pair-code").inner_text()
             d=post("/api/pair",{"code":code,"name":name,"platform":platform});creds.append(d)
             available_modes = ["clipboard"] if name == "Windows 电脑 1" else ["clipboard", "normal", "terminal"]
-            post("/api/agent/poll",{"device_id":d["device_id"],"modes":available_modes},d["token"])
+            post("/api/agent/poll",{"device_id":d["device_id"],"modes":available_modes,"auto_enter":len(available_modes)>1},d["token"])
             page.locator("#close-pair").click()
         page.get_by_role("button",name=re.compile("Windows 电脑 2.*Windows.*在线")).wait_for()
         page.get_by_role("button",name=re.compile("Windows 电脑 2.*Windows.*在线")).click()
         def mode(name):
             return page.locator(f'#mode input[value="{name}"]')
         auto=page.get_by_role("switch",name="说完自动输入到电脑")
+        auto_enter=page.get_by_role("switch",name="发送后自动回车")
         expect(auto).to_be_checked()
+        expect(auto_enter).not_to_be_checked()
         expect(mode("normal")).to_be_checked()
+        auto_enter.check()
+        expect(auto_enter).to_be_checked()
+        expect(auto).not_to_be_checked()
+        auto.check()
+        expect(auto).to_be_checked()
+        expect(auto_enter).not_to_be_checked()
         auto.uncheck()
         textarea=page.locator("#message")
         mode("terminal").check();textarea.fill("帮我检查 Docker Compose 配置\n不要直接修改")
@@ -106,10 +114,11 @@ with tempfile.TemporaryDirectory() as tmp:
         ubuntu=creds[0]
         modes=["clipboard","normal","terminal"]
         def poll(device):
-            return post("/api/agent/poll",{"device_id":device["device_id"],"modes":modes},device["token"])["message"]
+            return post("/api/agent/poll",{"device_id":device["device_id"],"modes":modes,"auto_enter":True},device["token"])["message"]
         page.get_by_role("button",name=re.compile("Windows 电脑 1.*Windows.*在线")).click()
         expect(auto).to_be_disabled()
-        page.get_by_text("请先在电脑接收端允许自动粘贴。").wait_for()
+        expect(auto_enter).to_be_disabled()
+        page.get_by_text("请先在电脑接收端允许自动粘贴。").first.wait_for()
         page.get_by_role("button",name=re.compile("Windows 电脑 2.*Windows.*在线")).click()
         mode("normal").check()
         auto.check()
@@ -142,6 +151,21 @@ with tempfile.TemporaryDirectory() as tmp:
         mode("terminal").check()
         assert auto.is_checked()
 
+        auto_enter.check()
+        expect(auto).not_to_be_checked()
+        expect(page.locator("#send")).to_have_text("发送并回车到 Ubuntu Desktop")
+        textarea.fill("点发送后自动回车")
+        page.locator("#send").click();page.wait_for_timeout(350)
+        enter_msg=poll(ubuntu)
+        assert enter_msg["submit"] is True and enter_msg["text"]=="点发送后自动回车"
+        post("/api/agent/ack",{"device_id":ubuntu["device_id"],"message_id":enter_msg["id"],"status":"submit_requested"},ubuntu["token"])
+        page.get_by_text("已发送粘贴并自动回车，请查看电脑当前窗口。").wait_for()
+        assert textarea.input_value()==""
+        page.reload()
+        expect(auto_enter).to_be_checked()
+        expect(auto).not_to_be_checked()
+        auto.check()
+        expect(auto_enter).not_to_be_checked()
         poll(d)
         with relay.lock:
             relay.seen[ubuntu["device_id"]]=0

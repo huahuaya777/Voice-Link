@@ -14,6 +14,7 @@ KEYBOARD = 1
 CTRL_L = 0xFFE3
 SHIFT_L = 0xFFE1
 KEY_V = ord("v")
+RETURN = 0xFF0D
 
 
 class WaylandKeyboard:
@@ -95,6 +96,18 @@ class WaylandKeyboard:
                     self.notify(key, 0)
                 except GLib.Error as exc:
                     error = exc
+        if error is not None:
+            raise error
+
+    def enter(self):
+        error = None
+        try:
+            self.notify(RETURN, 1)
+        finally:
+            try:
+                self.notify(RETURN, 0)
+            except GLib.Error as exc:
+                error = exc
         if error is not None:
             raise error
 

@@ -3,10 +3,14 @@ const $=id=>document.getElementById(id);
 let devices=[], selected="", sending=false, loggedIn=false, generation=0;
 const DICTATION_IDLE_MS=2000;
 const modeChoices=[...$("mode").querySelectorAll("input")];
-const modeHints={clipboard:"保留换行，发送后在电脑手动粘贴。",normal:"用 Ctrl+V 粘贴到当前输入框，提交由你确认。",terminal:"用 Ctrl+Shift+V 粘贴到终端，回车由你确认。"};
-let autoTarget="", autoTimer=null, composing=false, autoPaused=false;
-let preferenceKey="", preferences={device:"",auto:true,modes:{}}, lastDeviceRender="";
-const stateLabels={queued:"正在等待接收端…",claimed:"接收端已取走文字…",clipboard_ready:"已写入电脑剪贴板，请在目标窗口粘贴。",paste_requested:"已发送粘贴按键，请检查电脑当前窗口。",failed:"接收失败",expired:"发送已过期；请检查电脑，不会自动重发。"};
+function modeHint(mode,submit){
+    if(mode==="clipboard")return "保留换行，发送后在电脑手动粘贴。";
+    if(mode==="normal")return submit?"用 Ctrl+V 粘贴到当前输入框，随后自动按回车。":"用 Ctrl+V 粘贴到当前输入框，提交由你确认。";
+    return submit?"用 Ctrl+Shift+V 粘贴到终端，随后自动按回车。":"用 Ctrl+Shift+V 粘贴到终端，回车由你确认。";
+}
+let autoTarget="", autoEnterTarget="", autoTimer=null, composing=false, autoPaused=false;
+let preferenceKey="", preferences={device:"",auto:true,autoEnter:false,modes:{}}, lastDeviceRender="";
+const stateLabels={queued:"正在等待接收端…",claimed:"接收端已取走文字…",clipboard_ready:"已写入电脑剪贴板，请在目标窗口粘贴。",paste_requested:"已发送粘贴按键，请检查电脑当前窗口。",submit_requested:"已发送粘贴并自动回车，请查看电脑当前窗口。",failed:"接收失败",expired:"发送已过期；请检查电脑，不会自动重发。"};
 function notice(id,msg,error=false){const e=$(id);e.textContent=msg;e.classList.toggle("error",error)}
 async function api(path,data={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),credentials:"same-origin",cache:"no-store"});const b=await r.json();if(!r.ok){const err=new Error(b.error||"请求失败");err.code=r.status;throw err}return b}
 
@@ -39,9 +43,11 @@ function loadPreferences(user){
     let saved;
     try{saved=preferenceKey?JSON.parse(readStorage(preferenceKey)):null}catch{}
     const modes=saved?.modes;
+    const autoEnter=saved?.autoEnter===true;
     preferences={
         device:typeof saved?.device==="string"?saved.device:"",
-        auto:saved?.auto!==false,
+        auto:autoEnter?false:saved?.auto!==false,
+        autoEnter,
         modes:modes&&typeof modes==="object"?modes:{},
     };
     selected=preferences.device;
@@ -57,6 +63,7 @@ function setLogged(user){
     loadPreferences(user);
     cancelAutoTimer();
     autoTarget="";
+    autoEnterTarget="";
     autoPaused=false;
     $("login").hidden=loggedIn;
     $("workspace").hidden=!loggedIn;
@@ -163,35 +170,58 @@ function update(){
         choice.checked=mode===choice.value;
     }
     $("mode-track").dataset.mode=mode;
-    $("mode-hint").textContent=device?modeHints[mode]:"选择接收设备后，查看可用的输入方式。";
-    $("send").disabled=sending||!device?.online||!$("message").value.trim();
-    $("send").textContent=sending?"正在发送…":device?"发送到 "+device.name:"发送到选中设备";
-    $("message").readOnly=sending;
-    $("clear").disabled=sending||!$("message").value;
-
     const available=device?.online&&Boolean(pasteMode(device));
-    const target=available&&preferences.auto&&!autoPaused&&mode!=="clipboard"?device.id:"";
+    const enterAvailable=available&&Boolean(device?.auto_enter);
+    const enterTarget=enterAvailable&&preferences.autoEnter&&mode!=="clipboard"?device.id:"";
+    const target=available&&preferences.auto&&!preferences.autoEnter&&!autoPaused&&mode!=="clipboard"?device.id:"";
     if(autoTarget!==target){
         cancelAutoTimer();
         autoTarget=target;
     }
+    autoEnterTarget=enterTarget;
+    $("mode-hint").textContent=device?modeHint(mode,Boolean(enterTarget)):"选择接收设备后，查看可用的输入方式。";
+    $("send").disabled=sending||!device?.online||!$("message").value.trim();
+    $("send").textContent=sending?"正在发送…":device?(enterTarget?"发送并回车到 "+device.name:"发送到 "+device.name):"发送到选中设备";
+    $("message").readOnly=sending;
+    $("clear").disabled=sending||!$("message").value;
+
     $("auto-send").checked=Boolean(autoTarget);
     $("auto-send").disabled=sending||!available;
     let autoNote;
     if(autoTarget){
-        autoNote="文字稳定约 2 秒后，自动粘贴到当前输入框。";
+        autoNote="文字稳定约 2 秒后，自动粘贴到当前输入框，不自动回车。";
     }else if(!device?.online){
         autoNote="选中在线的电脑后可用。";
     }else if(!available){
         autoNote="请先在电脑接收端允许自动粘贴。";
     }else if(autoPaused){
         autoNote="上次自动发送已暂停，确认电脑状态后可重新打开。";
+    }else if(preferences.autoEnter){
+        autoNote="打开后改为说完自动粘贴，并关闭自动回车。";
     }else if(mode==="clipboard"){
         autoNote="打开开关可切到自动粘贴。";
     }else{
         autoNote="打开后，文字稳定约 2 秒会自动发到所选电脑。";
     }
     if($("auto-note").textContent!==autoNote)$("auto-note").textContent=autoNote;
+
+    $("auto-enter").checked=Boolean(autoEnterTarget);
+    $("auto-enter").disabled=sending||!enterAvailable;
+    let enterNote;
+    if(autoEnterTarget){
+        enterNote="点发送粘贴后自动按回车，已关闭说完自动发送。";
+    }else if(!device?.online){
+        enterNote="选中在线的电脑后可用。";
+    }else if(!available){
+        enterNote="请先在电脑接收端允许自动粘贴。";
+    }else if(!enterAvailable){
+        enterNote="请将电脑接收端更新到 1.4.0 后可用。";
+    }else if(mode==="clipboard"){
+        enterNote="打开开关可切到自动粘贴并自动回车。";
+    }else{
+        enterNote="打开后，点发送会自动在电脑按回车（与说完自动输入互斥）。";
+    }
+    if($("auto-enter-note").textContent!==enterNote)$("auto-enter-note").textContent=enterNote;
 }
 function updateCount(){$("counter").textContent=[...$("message").value].length+" / 20000";update()}
 async function showAuth(){
@@ -305,8 +335,19 @@ function scheduleAuto(){
 $("auto-send").onchange=()=>{
     const device=currentDevice(), automaticMode=pasteMode(device);
     preferences.auto=$("auto-send").checked;
+    if(preferences.auto)preferences.autoEnter=false;
     autoPaused=false;
     if(preferences.auto&&currentMode(device)==="clipboard"&&automaticMode)preferences.modes[device.id]=automaticMode;
+    savePreferences();
+    update();
+};
+
+$("auto-enter").onchange=()=>{
+    const device=currentDevice(), automaticMode=pasteMode(device);
+    preferences.autoEnter=$("auto-enter").checked;
+    if(preferences.autoEnter)preferences.auto=false;
+    autoPaused=false;
+    if(preferences.autoEnter&&currentMode(device)==="clipboard"&&automaticMode)preferences.modes[device.id]=automaticMode;
     savePreferences();
     update();
 };
@@ -338,25 +379,29 @@ async function sendText(automatic){
     const mode=currentMode(device), text=$("message").value;
     if(sending||!device?.online||!device.modes.includes(mode)||!text.trim())return;
     if(automatic&&(autoTarget!==device.id||mode==="clipboard"))return;
+    const submit=Boolean(!automatic&&autoEnterTarget===device.id&&mode!=="clipboard");
     const gen=generation;
-    let pasted=false;
+    let pasted=false, submitted=false;
     cancelAutoTimer();
     sending=true;
     render();
     notice("status","正在向服务器提交…");
     try{
-        const sent=await api("/api/send",{device_id:device.id,mode,text});
+        const sent=await api("/api/send",{device_id:device.id,mode,text,submit});
         for(let i=0;i<28;i++){
             if(gen!==generation)return;
             const receipt=await api("/api/status",{message_id:sent.message_id});
             if(gen!==generation)return;
             const done=!["queued","claimed"].includes(receipt.status);
             pasted=receipt.status==="paste_requested";
-            const note=pasted&&automatic?"已请求自动粘贴，请在电脑输入框确认文字后按回车。":stateLabels[receipt.status]||receipt.status;
+            submitted=receipt.status==="submit_requested";
+            let note=stateLabels[receipt.status]||receipt.status;
+            if(pasted&&automatic)note="已请求自动粘贴，请在电脑输入框确认文字后按回车。";
+            else if(pasted&&submit)note="已发送粘贴按键，请手动按回车。";
             const details=receipt.detail?" · "+receipt.detail:"";
             notice("status",note+details,["failed","expired"].includes(receipt.status));
             if(done){
-                if(pasted&&automatic&&$("message").value===text){
+                if(((pasted&&automatic)||(submitted&&submit))&&$("message").value===text){
                     $("message").value="";
                     updateCount();
                 }
